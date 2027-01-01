@@ -395,11 +395,11 @@ async function step(name, fn) {
 
   await step('finances : synthèse cheval du mois (séances × tarif)', async () => {
     await page.goto(URL + '#/finances');
-    await page.locator('.horse-card .horse-big').waitFor();
+    await page.locator('.horse-card:not(.drum-card) .horse-big').waitFor();
     const r = await page.evaluate(() => QG.horse.month(QG.store.state, QG.U.today().slice(0, 7)));
-    const shown = await page.locator('.horse-big').textContent();
+    const shown = await page.locator('.horse-card:not(.drum-card) .horse-big').textContent();
     assert.ok(shown.replace(/\s/g, '').startsWith(String(r.total)), 'total affiché ' + shown + ' ≠ ' + r.total);
-    await page.locator('.horse-paid').click();
+    await page.locator('.horse-card:not(.drum-card) .horse-paid').click();
     assert.ok(await page.evaluate(() => QG.store.state.settings.horse.paid[QG.U.today().slice(0, 7)] === true));
   });
 

@@ -355,6 +355,7 @@
 
       const actions = [];
       if (!isNew) actions.push({ label: 'Supprimer', kind: 'danger-ghost', run: () => { setTimeout(() => QG.eventEditor.remove(e.id, opts.occurrence), 10); } });
+      if (!isNew && QG.drums.is(e) && e.recurrence && opts.occurrence) actions.push({ label: `Pas de séance le ${U.fmtDM(opts.occurrence)}`, run: () => { QG.drumOff(e.id, opts.occurrence); return true; } });
       actions.push({ label: 'Annuler' }, { label: 'Enregistrer', kind: 'primary', run: save });
       ui.modal({
         title: isNew ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous', body, actions, wide: true,

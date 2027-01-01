@@ -6,7 +6,7 @@
   QG.spaceExtras = QG.spaceExtras || {};
   // Le panneau de réglages reste ouvert/fermé comme on l'a laissé (il serait sinon refermé à chaque enregistrement).
   document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('horse-set')) QG.horseSetOpen = e.target.open; }, true);
-  QG.spaceExtras.finances = (params) => sheetsCard() + horseCard(params) + proCard();
+  QG.spaceExtras.finances = (params) => sheetsCard() + horseCard(params) + QG.drumCard(params) + proCard();
 
   // ---------- Google Sheets (budget familial, Freya) + synthèse Freya (pro) ----------
   const SHEETS = [{ k: 'sheetUrl', label: 'Budget familial', add: 'Relier mon budget familial', icon: 'home' }, { k: 'sheetUrlPro', label: 'Freya (pro)', add: 'Relier mon fichier Freya', icon: 'sparkle' }];

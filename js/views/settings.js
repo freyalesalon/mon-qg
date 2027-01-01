@@ -2,7 +2,7 @@
 (function (QG) {
   'use strict';
   const U = QG.U, ui = QG.ui, S = QG.store;
-  QG.VERSION = '3.26 (menu des membres)';
+  QG.VERSION = '3.27 (batterie)';
 
   const section = (id, title, icon, content, intro = '') => `
     <section class="card settings-card" id="${id}">

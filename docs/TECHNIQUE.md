@@ -144,7 +144,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `finance` et `settings.horse` ne sont plus partagés (`RETIRED`) : copie privée enregistrée chez la personne `moi`, puis fiche retirée de l'espace commun ; effacés des appareils des autres membres. `js/sheet-feed.js` supprimé.
 - `S.fixPeople` : une fiche par personne, données rattachées (`S.remapIds`). Un envoi d'une ancienne version qui rajoute des doublons est nettoyé sans être renvoyé.
 - Chantiers : `S.goals()` les exclut des objectifs, `S.isWorksTask()` exclut leurs étapes et achats du ménage. Un objectif du domaine Maison créé depuis Objectifs reste un objectif (`chantier: null`).
-- `index.html` : les fichiers portent `?v=3.26`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
+- `index.html` : les fichiers portent `?v=3.27`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
 
 ## v3.23 — Horaires partagés, prénoms, cuisine
 
@@ -172,3 +172,8 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 ## v3.26 — Menu des membres invités
 
 - `QG.isMember()` : compte membre d'un espace famille sans en être la personne principale. `MEMBER` dans `js/app.js` liste ses pages ; les autres adresses ramènent à l'agenda. Changer de personne affichée ne change pas le menu.
+
+## v3.27 — Batterie
+
+- `js/drums.js` (`QG.drums`) : `state.drums` est commun (prix, mois réglés). Séances = rendez-vous « Batterie » du conjoint ; une absence est une date dans `exceptions`. Seules les séances passées comptent dans le total.
+- Série créée une fois (`made`) depuis le compte principal. Carte dans Finances, page `#/batterie` pour le conjoint.

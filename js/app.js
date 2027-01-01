@@ -18,6 +18,7 @@
     { id: 'famille', label: 'Famille', icon: 'users', group: 'la maison' },
     { id: 'menus', label: 'Menus', icon: 'pot', group: 'la maison', route: 'cuisine', sub: 'menus', href: '#/cuisine?onglet=menus' },
     { id: 'recettes', label: 'Recettes', icon: 'book', group: 'la maison', route: 'cuisine', sub: 'recettes', href: '#/cuisine?onglet=recettes' },
+    { id: 'batterie', label: 'Batterie', icon: 'drum', member: true },   // page du conjoint ; pour la personne principale, c'est une carte des Finances
     { id: 'finances', label: 'Finances', icon: 'wallet', group: 'la maison' },
     { id: 'objectifs', label: 'Mes objectifs', icon: 'target', group: 'mes rêves', route: 'objectifs', sub: '' },
     { id: 'vision', label: 'Vision board', icon: 'heart', group: 'mes rêves', route: 'objectifs', sub: 'vision', href: '#/objectifs?vue=vision' },
@@ -26,10 +27,10 @@
   ];
   const MOBILE = ['aujourdhui', 'taches', 'salon', 'objectifs'];
   // Menu d'un membre invité : l'agenda, les repas et la maison, sans le travail ni l'espace perso de la personne principale.
-  const MEMBER = ['aujourdhui', 'taches', 'menus', 'recettes', 'envies', 'famille', 'menage', 'chantiers', 'reglages'];
+  const MEMBER = ['aujourdhui', 'taches', 'menus', 'recettes', 'envies', 'famille', 'menage', 'chantiers', 'batterie', 'reglages'];
   const MEMBER_MOBILE = ['aujourdhui', 'taches', 'menus', 'recettes'];
   QG.isMember = () => !!(QG.sync && QG.sync.isMember());
-  const nav = () => (QG.isMember() ? MEMBER.map((id) => { const n = NAV.find((x) => x.id === id); return Object.assign({}, n, id === 'aujourdhui' ? { label: 'Agenda', icon: 'calendar' } : id === 'envies' ? { group: 'ensemble' } : id === 'menus' || id === 'recettes' ? { group: 'la cuisine' } : {}); }) : NAV);
+  const nav = () => (QG.isMember() ? MEMBER.map((id) => { const n = NAV.find((x) => x.id === id); return Object.assign({}, n, id === 'aujourdhui' ? { label: 'Agenda', icon: 'calendar' } : id === 'envies' ? { group: 'ensemble' } : id === 'menus' || id === 'recettes' ? { group: 'la cuisine' } : id === 'batterie' ? { group: 'mon rythme' } : {}); }) : NAV.filter((n) => !n.member));
   const closed = (n, p) => QG.isMember() && (['freya', 'finances', 'bienetre', 'insta'].includes(n) || (n === 'objectifs' && p.vue !== 'envies'));
   QG.NAV = NAV;
 

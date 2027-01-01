@@ -2406,3 +2406,7 @@ button.cyc-cell { padding: 0; min-width: 0; width: 100%; color: inherit; backgro
 
 /* v3.26 — membres invités */
 .pro-zone[hidden] { display: none; }
+
+/* v3.27 — batterie */
+.drum-list { list-style: none; margin: .8rem 0; padding: 0; } .drum-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .45rem 0; border-bottom: 1px solid var(--accent-soft); } .drum-list small { display: block; color: #7E6A8C; } .drum-list li.is-off b { text-decoration: line-through; opacity: .65; }
+.drum-price { display: inline-flex; align-items: center; gap: .5rem; font-size: .9rem; } .drum-price input { width: 90px; } [data-theme="sombre"] .drum-list small { color: #C2A8D4; }

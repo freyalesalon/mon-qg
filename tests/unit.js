@@ -12,7 +12,7 @@ function load(fakeNow) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ['util', 'recurrence', 'store', 'demo', 'planner', 'cycle', 'business', 'editorial', 'review', 'salon-feed', 'horse', 'works', 'kitchen', 'affirmations', 'organize', 'reframe', 'school-holidays', 'wishes-data', 'work-hours', 'insta']) {
+  for (const f of ['util', 'recurrence', 'store', 'demo', 'planner', 'cycle', 'business', 'editorial', 'review', 'salon-feed', 'horse', 'works', 'kitchen', 'affirmations', 'organize', 'reframe', 'school-holidays', 'wishes-data', 'work-hours', 'insta', 'drums']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' });
   }
   ctx.QG.U._fakeNow = fakeNow;
@@ -1097,6 +1097,15 @@ test('posts Instagram : ancien et nouveau format, collections, accents, jamais r
   const st = {}; assert.strictEqual(I.add(st, all, 1785000000000).added, 1); assert.strictEqual(I.add(st, all).added, 1);
   const t = I.take(st, ['AAAAA1']); assert.strictEqual(st.insta.items.length, 1); assert.strictEqual(I.add(st, all).added, 0); I.putBack(st, t); assert.strictEqual(st.insta.items.length, 2);
   assert.strictEqual(I.safeLink('javascript:alert(1)//https://www.instagram.com/p/AAAAA1/'), ''); assert.strictEqual(I.fix('déjà 💅'), 'déjà 💅');
+});
+test('batterie : lundis passés comptés, à venir à part, absence retirée puis remise', () => {
+  const { QG } = load(NOW); const S = QG.store, B = QG.drums; S.state = S.migrate({});
+  B.create(S.state); const e = S.state.events.find((x) => x.id === 'batterie'); assert.strictEqual(e.date, '2026-12-21'); assert.strictEqual(e.start, '17:30');
+  e.date = '2026-12-07'; let r = B.month(S.state, '2026-12'); assert.deepStrictEqual([r.count, r.total, r.planned, r.plannedTotal], [2, 40, 2, 40]);   // 7, 14 passés ; 21, 28 à venir
+  assert.strictEqual(B.toggle(S.state, 'batterie', '2026-12-14'), true); r = B.month(S.state, '2026-12'); assert.deepStrictEqual([r.count, r.list.length], [1, 4]); assert.ok(!QG.recur.eventsOn(S.state, '2026-12-14').some((x) => x.id === 'batterie'));
+  B.toggle(S.state, 'batterie', '2026-12-14'); assert.strictEqual(B.month(S.state, '2026-12').count, 2);
+  QG.U._fakeNow = '2026-12-21T16:00:00Z'; assert.strictEqual(B.month(S.state, '2026-12').count, 2); QG.U._fakeNow = '2026-12-21T16:31:00Z'; assert.strictEqual(B.month(S.state, '2026-12').count, 3);
+  assert.ok(!B.is({ title: 'Changer la batterie de la voiture' })); assert.strictEqual(B.merge({ at: 2, price: 1 }, { at: 1, price: 9 }).price, 1);
 });
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);

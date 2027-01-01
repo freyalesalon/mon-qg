@@ -20,8 +20,8 @@
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* plein */ } }, del: (k) => { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
 
   // ---------- Ce qui est partagé ----------
-  const SHARED_WHOLE = ['kitchen', 'famWishes', 'workHours'];
-  const MERGED = { famWishes: (a, b) => QG.wishes.merge(a, b), workHours: (a, b) => QG.workHours.merge(a, b) };      // fusionné élément par élément au lieu de « le dernier gagne »
+  const SHARED_WHOLE = ['kitchen', 'famWishes', 'workHours', 'drums'];
+  const MERGED = { famWishes: (a, b) => QG.wishes.merge(a, b), workHours: (a, b) => QG.workHours.merge(a, b), drums: (a, b) => QG.drums.merge(a, b) };      // fusionné élément par élément au lieu de « le dernier gagne »
   const RETIRED = ['finance'];       // partagé jusqu'à la v3.21, privé depuis : retiré de l'espace commun
   const SPLIT = ['tasks', 'events', 'projects'];
   const SHARED_SETTINGS = ['people', 'domains', 'availability', 'travaux', 'lunch'];
@@ -298,6 +298,8 @@
       set({ state: 'ok', lastAt: new Date().toISOString(), message: '' });
       if (kind === 'f') retireShared(docs);
       if (QG.workHours) QG.workHours.update();
+      if (kind === 'f' && ready.u) QG.drums.ensure();
+      if (kind === 'u' && ready.f) QG.drums.ensure();
       schedule();   // envoie ce qui a été modifié ici pendant que l'appli était hors ligne
     };
     const onErr = (err) => set({ state: 'error', message: Y.message(err) });

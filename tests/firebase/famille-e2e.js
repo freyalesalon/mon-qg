@@ -60,7 +60,7 @@ const APP = 'file:///home/user/mon-qg/index.html';
 
   // Menu d'un membre : ni travail, ni finances, ni pages perso ; celui de moi ne change pas
   const menu = (p) => p.evaluate(() => [...document.querySelectorAll('#sidebar [data-nav]')].map((e) => e.textContent.trim()).join(', '));
-  assert.strictEqual(await menu(conjoint), 'Agenda, Mes tâches, Menus, Recettes, Nos envies, Famille, Ménage, Chantiers, Réglages'); assert.ok((await menu(moi)).includes('Le salon'));
+  assert.strictEqual(await menu(conjoint), 'Agenda, Mes tâches, Menus, Recettes, Nos envies, Famille, Ménage, Chantiers, Batterie, Réglages'); assert.ok((await menu(moi)).includes('Le salon'));
   assert.strictEqual(await conjoint.evaluate(() => [...document.querySelectorAll('#bottombar a')].map((e) => e.textContent.trim()).join(', ')), 'Agenda, Mes tâches, Menus, Recettes');
   for (const h of ['#/freya?onglet=salon', '#/finances', '#/bienetre', '#/objectifs', '#/objectifs?vue=vision']) { await conjoint.goto(APP + h); await conjoint.waitForTimeout(150); assert.strictEqual(await conjoint.evaluate(() => QG.route.name), 'aujourdhui', h); }
   for (const h of ['#/reglages', '#/cuisine?onglet=menus', '#/cuisine?onglet=recettes', '#/objectifs?vue=envies', '#/maison?onglet=menage', '#/maison?onglet=chantiers', '#/famille', '#/taches']) { await conjoint.goto(APP + h); await conjoint.waitForTimeout(150); const t = await conjoint.evaluate(() => [QG.route.name, document.getElementById('view').innerText]); assert.ok(h.includes(t[0]), h); assert.ok(!/agenda du salon|Freya Salon/i.test(t[1]), h); }
@@ -68,6 +68,19 @@ const APP = 'file:///home/user/mon-qg/index.html';
   if (process.argv[2]) await conjoint.screenshot({ path: process.argv[2] + '/membre.png', fullPage: true });
   await conjoint.waitForFunction(() => QG.sync.status.state === 'ok' && QG.sync.status.lastAt, null, { timeout: 15000 });
   console.log('   menu du conjoint réduit, le mien inchangé');
+
+  // Batterie : créée une fois par moi, le conjoint retire un lundi, moi le voit et le total suit
+  const evs = (p) => p.evaluate(() => QG.store.state.events.filter((e) => e.id === 'batterie').length);
+  await conjoint.waitForFunction(() => QG.store.state.events.some((e) => e.id === 'batterie'), null, { timeout: 15000 }); assert.strictEqual(await evs(moi), 1); assert.strictEqual(await evs(conjoint), 1);
+  const mois = await conjoint.evaluate(() => QG.U.addMonths(QG.U.today(), 1).slice(0, 7));
+  await conjoint.goto(APP + '#/batterie?bmois=' + mois); await conjoint.locator('.drum-list li').first().getByRole('button', { name: 'Pas de séance' }).click(); await conjoint.locator('.drum-list li.is-off').waitFor();
+  if (process.argv[2]) { await conjoint.waitForTimeout(4500); await conjoint.screenshot({ path: process.argv[2] + '/batterie-m.png' }); }
+  await moi.waitForFunction(() => (QG.store.event('batterie').exceptions || []).length === 1, null, { timeout: 15000 });
+  await moi.goto(APP + '#/finances?bmois=' + mois); await moi.locator('.drum-list li.is-off').waitFor(); await moi.locator('[data-change=drum-paid]').check();
+  await conjoint.waitForFunction((m) => QG.store.state.drums.paid[m], mois, { timeout: 15000 });
+  if (process.argv[2]) await moi.locator('.drum-card').screenshot({ path: process.argv[2] + '/batterie.png' });
+  await moi.evaluate(() => { const S = QG.store; S.state.events = S.state.events.filter((e) => e.id !== 'batterie'); S.commit(); }); await moi.waitForTimeout(2500); await moi.reload(); await moi.waitForTimeout(3000); assert.strictEqual(await evs(moi), 0);
+  console.log('   batterie : absence et règlement partagés, suppression respectée');
 
   // le conjoint ajoute une tâche pour moi + coche les poubelles → moi reçoit, sans perdre ses tâches privées
   await conjoint.evaluate(() => { const S = QG.store; S.addTask({ title: 'Appeler le plombier', ownerId: 'moi', domainId: 'maison' }); const t = S.state.tasks.find((x) => x.title === 'Sortir les poubelles'); S.updateTask(t.id, { status: 'terminee', doneAt: new Date().toISOString() }); S.commit(); });
