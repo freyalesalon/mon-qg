@@ -1107,5 +1107,18 @@ test('batterie : lundis passés comptés, à venir à part, absence retirée pui
   QG.U._fakeNow = '2026-12-21T16:00:00Z'; assert.strictEqual(B.month(S.state, '2026-12').count, 2); QG.U._fakeNow = '2026-12-21T16:31:00Z'; assert.strictEqual(B.month(S.state, '2026-12').count, 3);
   assert.ok(!B.is({ title: 'Changer la batterie de la voiture' })); assert.strictEqual(B.merge({ at: 2, price: 1 }, { at: 1, price: 9 }).price, 1);
 });
+test('batterie notée à la main (rendez-vous ou tâche), une seule par jour, jamais celle de la voiture', () => {
+  const { QG } = load(NOW); const S = QG.store, B = QG.drums; S.state = S.migrate({}); const n = () => B.month(S.state, '2026-12').count;
+  S.state.events.push(S.normEvent({ id: 'x', title: 'Séance de batterie', date: '2026-12-07', start: '17:30', end: '18:30', who: ['conjoint'] })); assert.strictEqual(n(), 1);
+  S.state.tasks.push(S.normTask({ id: 't', title: 'batterie', plannedDate: '2026-12-07' }), S.normTask({ id: 'u', title: 'Batterie', plannedDate: '2026-12-01' }), S.normTask({ id: 'v', title: 'Batterie de la voiture', plannedDate: '2026-12-02' })); assert.strictEqual(n(), 2);
+  assert.strictEqual(B.addOne(S.state, '2026-12-07'), false); assert.strictEqual(B.addOne(S.state, '2026-12-14', '17:30'), true); assert.strictEqual(n(), 3);
+});
+test('cuisine : une seule tâche par repas après deux créations, et recettes identiques fusionnées', () => {
+  const { QG } = load(NOW); const S = QG.store, K = QG.kitchen; S.state = S.migrate({}); const k = S.state.kitchen; const r = (id, x) => K.normRecipe(Object.assign({ id, name: 'Crêpes', ingredients: K.parseIngredients ? K.parseIngredients('250 g de farine\n3 oeufs\n50 cl de lait') : [], steps: 'Mélanger.' }, x));
+  k.recipes.push(r('a'), r('b'), r('c', { name: 'Gaufres', ingredients: [], steps: 'Autre' })); k.menus['2026-12-16'] = { diner: { type: 'recipe', recipeId: 'b' } };
+  K.syncTasks(S.state); const t = S.state.tasks.filter((x) => x.kitchenRef); assert.strictEqual(t.length, 1); S.state.tasks.push(Object.assign({}, t[0], { id: 'zz', status: 'terminee' })); K.syncTasks(S.state);
+  assert.strictEqual(S.state.tasks.filter((x) => x.kitchenRef).map((x) => x.id).join(), 'zz');
+  assert.strictEqual(K.mergeIdentical(k), 1); assert.strictEqual(k.recipes.length, 2); assert.ok(k.recipes.some((x) => x.id === k.menus['2026-12-16'].diner.recipeId));
+});
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);

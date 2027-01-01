@@ -144,7 +144,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `finance` et `settings.horse` ne sont plus partagés (`RETIRED`) : copie privée enregistrée chez la personne `moi`, puis fiche retirée de l'espace commun ; effacés des appareils des autres membres. `js/sheet-feed.js` supprimé.
 - `S.fixPeople` : une fiche par personne, données rattachées (`S.remapIds`). Un envoi d'une ancienne version qui rajoute des doublons est nettoyé sans être renvoyé.
 - Chantiers : `S.goals()` les exclut des objectifs, `S.isWorksTask()` exclut leurs étapes et achats du ménage. Un objectif du domaine Maison créé depuis Objectifs reste un objectif (`chantier: null`).
-- `index.html` : les fichiers portent `?v=3.27`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
+- `index.html` : les fichiers portent `?v=3.27.1`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
 
 ## v3.23 — Horaires partagés, prénoms, cuisine
 
@@ -177,3 +177,9 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 
 - `js/drums.js` (`QG.drums`) : `state.drums` est commun (prix, mois réglés). Séances = rendez-vous « Batterie » du conjoint ; une absence est une date dans `exceptions`. Seules les séances passées comptent dans le total.
 - Série créée une fois (`made`) depuis le compte principal. Carte dans Finances, page `#/batterie` pour le conjoint.
+
+## v3.27.1
+
+- Tâches de cuisine : identifiant tiré de `kitchenRef`, identique sur tous les appareils ; `syncTasks` retire les doublons déjà créés.
+- `QG.kitchen.cleanOnce` : fusion unique des recettes strictement identiques. Les autres passent par « Recettes en double ».
+- Une séance de batterie (rendez-vous ou tâche) est toujours partagée, même si le conjoint la note pour lui seul.

@@ -79,6 +79,10 @@ const APP = 'file:///home/user/mon-qg/index.html';
   await moi.goto(APP + '#/finances?bmois=' + mois); await moi.locator('.drum-list li.is-off').waitFor(); await moi.locator('[data-change=drum-paid]').check();
   await conjoint.waitForFunction((m) => QG.store.state.drums.paid[m], mois, { timeout: 15000 });
   if (process.argv[2]) await moi.locator('.drum-card').screenshot({ path: process.argv[2] + '/batterie.png' });
+  // Séance notée par le conjoint pour lui seul (agenda) ou ajoutée sur sa page : moi les voit toutes les deux
+  await conjoint.evaluate(() => { const S = QG.store; S.state.events.push(S.normEvent({ id: 'dec7', title: 'Batterie', date: '2026-12-07', start: '17:30', end: '18:30', who: ['conjoint'] })); S.commit(); });
+  await conjoint.goto(APP + '#/batterie?bmois=2026-12'); await conjoint.locator('[data-action=drum-add]').click(); await conjoint.locator('.modal [name=d]').fill('2026-12-14'); await conjoint.locator('.modal').getByRole('button', { name: 'Ajouter', exact: true }).dispatchEvent('click');   // le bandeau du simulateur couvre le bas de l'écran
+  await moi.goto(APP + '#/finances?bmois=2026-12'); await moi.waitForFunction(() => document.querySelectorAll('.drum-list li').length === 2, null, { timeout: 15000 }); assert.ok((await moi.locator('.drum-card .horse-big').textContent()).startsWith('40'));
   await moi.evaluate(() => { const S = QG.store; S.state.events = S.state.events.filter((e) => e.id !== 'batterie'); S.commit(); }); await moi.waitForTimeout(2500); await moi.reload(); await moi.waitForTimeout(3000); assert.strictEqual(await evs(moi), 0);
   console.log('   batterie : absence et règlement partagés, suppression respectée');
 
@@ -92,6 +96,9 @@ const APP = 'file:///home/user/mon-qg/index.html';
   // Menu ajouté par moi → le conjoint
   await moi.evaluate(() => { const S = QG.store; const d = QG.U.today(); S.state.kitchen.menus[d] = Object.assign({}, S.state.kitchen.menus[d], { diner: { free: 'Raclette (test)' } }); S.commit(); });
   await conjoint.waitForFunction(() => JSON.stringify(QG.store.state.kitchen.menus).includes('Raclette (test)'), null, { timeout: 15000 });
+  await moi.evaluate(() => { const S = QG.store, k = S.state.kitchen; k.recipes.push(QG.kitchen.normRecipe({ id: 'rx', name: 'Chili' })); [1, 2, 3].forEach((i) => { const d = QG.U.addDays(QG.U.today(), i + 3); k.menus[d] = { diner: { type: 'recipe', recipeId: 'rx' } }; }); S.commit(); });
+  await conjoint.waitForFunction(() => QG.store.state.tasks.some((t) => /Chili/.test(t.title)), null, { timeout: 15000 }); await conjoint.evaluate(() => { QG.store.addTask({ title: 'Autre chose', domainId: 'maison' }); }); await moi.waitForTimeout(4000);
+  for (const p of [moi, conjoint]) assert.strictEqual(await p.evaluate(() => QG.store.state.tasks.filter((t) => /Chili/.test(t.title)).length), 3);
   console.log('7. Menu de moi reçu par le conjoint');
 
   // moi affiche le programme de le conjoint (changement de personne) : rien de privé ne doit partir

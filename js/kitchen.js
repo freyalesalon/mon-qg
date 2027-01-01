@@ -196,6 +196,15 @@
     kit.recipes = kit.recipes.filter((r) => !ids.has(r.id));
   };
 
+  // Fusionne les recettes strictement identiques (même nom, même contenu). Renvoie le nombre de fiches retirées.
+  K.mergeIdentical = (kit) => { let n = 0; K.duplicateGroups(kit).filter((g) => g.identical).forEach((g) => { n += g.others.length; K.mergeGroup(kit, g); }); return n; };
+  // Une fois, depuis le compte principal : retire les doublons laissés par la reprise des données de la v3.25.1.
+  K.cleanOnce = () => {
+    const S = QG.store, Y = QG.sync, kit = S.state.kitchen; if (!Y || !Y.inFoyer() || Y.myRole() !== 'moi' || S.readOnly || kit.prefs.dedup) return;
+    if (K.duplicateGroups(kit).some((g) => g.identical)) S.pushSnapshot('Avant fusion des recettes en double');
+    const n = K.mergeIdentical(kit); kit.prefs.dedup = 1; S.commit(); if (n) QG.ui.toast(`${n} recette${n > 1 ? 's' : ''} en double fusionnée${n > 1 ? 's' : ''}`, 'success');
+  };
+
   // ---------- Tâches de cuisine (programme du jour) ----------
   // Chaque repas « recette » crée une tâche « Cuisiner » le jour même, et une tâche d'anticipation le jour où y penser.
   // Liées au menu par kitchenRef : si le repas change ou disparaît, la tâche suit (sauf si elle est déjà faite).
@@ -225,8 +234,11 @@
   };
   K.syncTasks = (state, today = U.today()) => {
     const S = QG.store; const want = K.desiredTasks(state, today); const from = U.addDays(today, -1);
-    const mine = state.tasks.filter((t) => t.kitchenRef);
     let changed = false;
+    // Une seule tâche par repas : deux appareils ont pu créer chacun la leur. On garde celle déjà faite, sinon toujours la même partout.
+    const best = new Map(); state.tasks.forEach((t) => { if (!t.kitchenRef) return; const b = best.get(t.kitchenRef); const r = (x) => (x.status === 'terminee' ? '0' : '1') + x.id; if (!b || r(t) < r(b)) best.set(t.kitchenRef, t); });
+    const n0 = state.tasks.length; state.tasks = state.tasks.filter((t) => !t.kitchenRef || best.get(t.kitchenRef) === t); if (state.tasks.length !== n0) changed = true;
+    const mine = state.tasks.filter((t) => t.kitchenRef);
     mine.forEach((t) => {
       const w = want.get(t.kitchenRef);
       if (t.status === 'terminee') return;                       // déjà faite : on n'y touche plus
@@ -237,7 +249,7 @@
     });
     want.forEach((w, ref) => {
       if (state.tasks.some((t) => t.kitchenRef === ref)) return;
-      state.tasks.push(Object.assign(S.normTask(Object.assign({ domainId: 'cuisine', inbox: false }, w.task)), { id: U.uid('t'), kitchenRef: ref, kitchenSig: w.sig, demo: w.demo, createdAt: new Date().toISOString() }));
+      state.tasks.push(Object.assign(S.normTask(Object.assign({ domainId: 'cuisine', inbox: false }, w.task)), { id: 'k-' + ref.replace(/[^\w-]/g, '-'), kitchenRef: ref, kitchenSig: w.sig, demo: w.demo, createdAt: new Date().toISOString() }));
       changed = true;
     });
     return changed;

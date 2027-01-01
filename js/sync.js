@@ -32,6 +32,7 @@
   Y.isShared = (st, kind, x, me) => {
     if (!x || isProDomain(st, x.domainId)) return false;
     if (kind === 'tasks' && x.postId) return false;
+    if (kind !== 'projects' && QG.drums && QG.drums.is(x)) return true;   // la batterie se compte à deux, même notée par le conjoint pour lui seul
     if (x.shared === true) return true;   // déjà dans l'espace commun : y reste (ex. tâche donnée à l'autre, modifiée par lui)
     if (SHARED_DOMAINS.includes(x.domainId)) return true;
     if (kind === 'tasks') {
@@ -298,8 +299,7 @@
       set({ state: 'ok', lastAt: new Date().toISOString(), message: '' });
       if (kind === 'f') retireShared(docs);
       if (QG.workHours) QG.workHours.update();
-      if (kind === 'f' && ready.u) QG.drums.ensure();
-      if (kind === 'u' && ready.f) QG.drums.ensure();
+      if (ready.u && ready.f) { QG.drums.ensure(); QG.kitchen.cleanOnce(); }
       schedule();   // envoie ce qui a été modifié ici pendant que l'appli était hors ligne
     };
     const onErr = (err) => set({ state: 'error', message: Y.message(err) });
