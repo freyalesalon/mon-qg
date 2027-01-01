@@ -1152,5 +1152,18 @@ test('posts Instagram : vrai format français, compte et collection justes malgr
   const c = I.parse('saved_collections.json', JSON.stringify([{ timestamp: 1, label_values: [{ label: 'Nom', value: 'Halloween' }, { label: 'Type', value: 'x' }, { title: 'Contenu multimÃ©dia', dict: [{ dict: post('AAAAA1', 'a'), title: '' }, { dict: post('BBBBB2', 'b'), title: '' }] }] }]));
   const r = I.join([l, c]); assert.strictEqual(r.map((x) => [x.c, x.by, x.col, x.at].join(':')).sort().join(), 'AAAAA1:studio.test:Halloween:1700000000000,BBBBB2:studio.test:Halloween:0'); assert.ok(r[0].t.startsWith('Voir'));
 });
+test('recettes : rangement par repas et par ingrédient principal', () => {
+  const { QG } = load(NOW); const K = QG.kitchen; const r = (name, ing, category) => K.normRecipe({ name, category: category || 'Plat', ingredients: ing.map((n) => ({ name: n, qty: null, unit: '' })) });
+  const m = (...a) => K.mainOf(r(...a));
+  assert.strictEqual(m('Pâtes façon soupe à l’oignon', ['gros oignons', 'pâtes courtes', 'bouillon de poule', 'comté râpé']), 'Pâtes');
+  assert.strictEqual(m('Nouilles au poulet, curry panang et coco', ['fusilli', 'blanc de poulet', 'pâte de curry panang']), 'Poulet et volaille');
+  assert.strictEqual(m('Salade de pâtes croustillantes au saumon', ['pâtes', 'saumon']), 'Poisson et fruits de mer');
+  assert.strictEqual(m('Pommes de terre gratinées', ['pommes de terre', 'lait', 'gruyère râpé']), 'Pommes de terre');
+  assert.strictEqual(m('Curry express', ['pâte de curry', 'sauce poisson', 'vinaigre de riz', 'pois chiches']), 'Légumes secs');
+  assert.strictEqual(m('Quiche du dimanche', ['pâte brisée', 'œufs', 'lardons']), 'Porc et charcuterie');
+  assert.strictEqual(m('Tarte aux pommes', ['pommes', 'oeufs'], 'Dessert'), ''); assert.strictEqual(m('Mystère', ['eau']), 'Autre');
+  const x = r('Quiche', ['lardons']); x.main = 'Œufs'; assert.strictEqual(K.mainOf(x), 'Œufs');
+  assert.strictEqual(['Petit-déjeuner', 'Soupe', 'Gâteau / goûter', 'Sauce', 'Ma catégorie'].map((c) => K.mealOf({ category: c })).join('|'), 'Petit-déjeuner|Midi et soir|Goûter et dessert|Sauces et boissons|Midi et soir');
+});
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);

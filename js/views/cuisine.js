@@ -99,9 +99,17 @@
   // ---------- Recettes ----------
   const recipesView = (p) => {
     const k = kit();
-    const cats = Array.from(new Set(k.recipes.map((r) => r.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
-    const cat = p.categorie || '';
-    const list = k.recipes.filter((r) => !cat || r.category === cat).sort((a, b) => (b.favorite - a.favorite) || a.name.localeCompare(b.name, 'fr'));
+    const by = ['ingredient', 'az'].includes(p.par) ? p.par : 'repas';
+    const of = (r) => (by === 'repas' ? K.mealOf(r) : by === 'ingredient' ? K.mainOf(r) || 'Sucré, sauces et boissons' : '');
+    const order = by === 'repas' ? K.MEALS : by === 'ingredient' ? K.MAINS.concat('Sucré, sauces et boissons') : [''];
+    const groups = order.map((g) => ({ g, rs: k.recipes.filter((r) => of(r) === g).sort((a, b) => (b.favorite - a.favorite) || a.name.localeCompare(b.name, 'fr')) })).filter((x) => x.rs.length);
+    const only = groups.some((x) => x.g && x.g === p.groupe) ? p.groupe : '';
+    const shown = groups.filter((x) => !only || x.g === only);
+    const url = (par, g) => `#/cuisine?onglet=recettes&par=${par}${g ? '&groupe=' + encodeURIComponent(g) : ''}`;
+    const card = (r) => { const ex = K.excluded(k, r); return `<a class="k-rcard" data-rid="${r.id}" href="#/cuisine?onglet=recettes&recette=${r.id}" data-q="${U.esc(U.norm(r.name + ' ' + r.category + ' ' + K.mainOf(r) + ' ' + r.tags.join(' ') + ' ' + r.ingredients.map((i) => i.name).join(' ')))}">
+          <span class="k-rcat">${U.esc(r.category)}${r.favorite ? ' · ★' : ''}</span><b>${U.esc(r.name)}</b>
+          <span class="k-rmeta">${time(r) ? `${ui.icon('clock')}${time(r)}` : ''}<span>${r.servings} pers.</span>${r.notes.length ? `<span>${r.notes.length} note${r.notes.length > 1 ? 's' : ''}</span>` : ''}</span>
+          ${ex.length ? `<span class="k-warn">${ui.icon('alert')}contient ${U.esc(ex.join(', '))}</span>` : ''}${r.demo ? '<span class="chip chip-soft">Exemple</span>' : ''}</a>`; };
     return `
       <div class="k-bar"><input type="search" class="k-search k-rsearch" placeholder="Chercher une recette ou un ingrédient…" aria-label="Chercher une recette ou un ingrédient">
         <button type="button" class="btn btn-primary btn-sm" data-action="recipe-new">${ui.icon('plus')}Recette</button>
@@ -109,11 +117,9 @@
         ${k.recipes.length ? `<button type="button" class="btn btn-ghost btn-sm" data-action="recipe-select">${ui.icon('check')}Sélectionner</button>` : ''}</div>
       ${(() => { const dg = K.duplicateGroups(k); return dg.length ? `<div class="hint-box k-dups">${ui.icon('info')}<span><strong>${dg.length} recette${dg.length > 1 ? 's' : ''} en double</strong> (${dg.reduce((n, g) => n + g.others.length + 1, 0)} fiches).</span><button type="button" class="btn btn-soft btn-sm" data-action="recipe-dups">Voir et fusionner</button></div>` : ''; })()}
       <div class="k-selbar" hidden><span><b class="k-seln">0</b> sélectionnée(s)</span><button type="button" class="btn btn-ghost btn-sm" data-action="recipe-selall">Tout cocher</button><button type="button" class="btn btn-danger-ghost btn-sm" data-action="recipe-delsel">${ui.icon('trash')}Supprimer</button><button type="button" class="btn btn-soft btn-sm" data-action="recipe-select">Terminer</button></div>
-      ${cats.length > 1 ? `<nav class="k-cats"><a href="#/cuisine?onglet=recettes" class="tfil ${!cat ? 'is-on' : ''}">Toutes</a>${cats.map((c) => `<a href="#/cuisine?onglet=recettes&categorie=${encodeURIComponent(c)}" class="tfil ${cat === c ? 'is-on' : ''}">${U.esc(c)}</a>`).join('')}</nav>` : ''}
-      ${list.length ? `<div class="k-rgrid">${list.map((r) => { const ex = K.excluded(k, r); return `<a class="k-rcard" data-rid="${r.id}" href="#/cuisine?onglet=recettes&recette=${r.id}" data-q="${U.esc(U.norm(r.name + ' ' + r.category + ' ' + r.tags.join(' ') + ' ' + r.ingredients.map((i) => i.name).join(' ')))}">
-          <span class="k-rcat">${U.esc(r.category)}${r.favorite ? ' · ★' : ''}</span><b>${U.esc(r.name)}</b>
-          <span class="k-rmeta">${time(r) ? `${ui.icon('clock')}${time(r)}` : ''}<span>${r.servings} pers.</span>${r.notes.length ? `<span>${r.notes.length} note${r.notes.length > 1 ? 's' : ''}</span>` : ''}</span>
-          ${ex.length ? `<span class="k-warn">${ui.icon('alert')}contient ${U.esc(ex.join(', '))}</span>` : ''}${r.demo ? '<span class="chip chip-soft">Exemple</span>' : ''}</a>`; }).join('')}</div>`
+      ${k.recipes.length > 1 ? `<div class="k-sort"><span>Ranger par</span>${[['repas', 'Repas'], ['ingredient', 'Ingrédient principal'], ['az', 'A à Z']].map(([v, l]) => `<a href="${url(v)}" class="k-pill ${by === v ? 'is-on' : ''}"${by === v ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</div>` : ''}
+      ${by !== 'az' && groups.length > 1 ? `<nav class="k-cats" aria-label="Filtrer les recettes"><a href="${url(by)}" class="k-pill ${only ? '' : 'is-on'}">Toutes</a>${groups.map((x) => `<a href="${url(by, x.g)}" class="k-pill ${only === x.g ? 'is-on' : ''}">${U.esc(x.g)} <small>${x.rs.length}</small></a>`).join('')}</nav>` : ''}
+      ${shown.length ? `<div class="k-rgrid">${shown.map((x) => (x.g ? `<h2 class="k-rhead">${U.esc(x.g)}</h2>` : '') + x.rs.map(card).join('')).join('')}</div>`
         : `<section class="card empty">${ui.icon('pot')}<p>Ton livre de recettes est vide. Ajoute une recette, ou importe-les depuis ChatGPT / Claude (Réglages › Importer).</p></section>`}
       <details class="card k-prefs"><summary>${ui.icon('settings')}Préférences et exclusions</summary>
         <div class="form-grid">
@@ -176,6 +182,7 @@
       body: `<form class="form-grid" id="recipe-form">
         <label class="field span-2"><span class="field-label">Nom *</span><input type="text" name="name" value="${U.esc(r ? r.name : '')}" required autocomplete="off"></label>
         <label class="field"><span class="field-label">Catégorie</span><input type="text" name="category" list="k-cats" value="${U.esc(r ? r.category : 'Plat')}"><datalist id="k-cats">${cats.map((c) => `<option value="${U.esc(c)}">`).join('')}</datalist></label>
+        <label class="field"><span class="field-label">Ingrédient principal</span>${ui.select('main', [{ value: '', label: 'Automatique' + (r && K.mainAuto(r) ? ` (${K.mainAuto(r)})` : '') }].concat(K.MAINS.map((x) => ({ value: x, label: x }))), (r && r.main) || '')}</label>
         <label class="field"><span class="field-label">Pour combien de personnes</span><input type="number" name="servings" min="1" max="30" value="${r ? r.servings : (k.prefs.defaultServings || 4)}"></label>
         <label class="field"><span class="field-label">Préparation (min)</span><input type="number" name="prepMin" min="0" value="${r && r.prepMin != null ? r.prepMin : ''}"></label>
         <label class="field"><span class="field-label">Cuisson (min)</span><input type="number" name="cookMin" min="0" value="${r && r.cookMin != null ? r.cookMin : ''}"></label>
@@ -189,7 +196,7 @@
         [{ label: 'Annuler' }, { label: 'Enregistrer', kind: 'primary', run: (m) => {
           const d = ui.formData(m); const name = (d.name || '').trim();
           if (!name) { ui.toast('Le nom est obligatoire.', 'error'); return false; }
-          const v = { name, category: (d.category || '').trim() || 'Plat', servings: Math.max(1, +d.servings || 4), prepMin: d.prepMin !== '' ? +d.prepMin : null, cookMin: d.cookMin !== '' ? +d.cookMin : null,
+          const v = { name, category: (d.category || '').trim() || 'Plat', main: d.main || '', servings: Math.max(1, +d.servings || 4), prepMin: d.prepMin !== '' ? +d.prepMin : null, cookMin: d.cookMin !== '' ? +d.cookMin : null,
             ingredients: String(d.ingredients || '').split('\n').map(K.parseLine).filter(Boolean), steps: String(d.steps || '').trim(),
             prepAhead: (d.aheadText || '').trim() ? { text: d.aheadText.trim(), daysBefore: +d.aheadDays || 0 } : null, demo: false };
           if (r) Object.assign(r, v); else { const nr = K.normRecipe(v); k.recipes.push(nr); S.commit(); QG.go('cuisine', { onglet: 'recettes', recette: nr.id }); ui.toast('Recette ajoutée', 'success'); return; }
@@ -259,7 +266,8 @@
     if (grid) grid.addEventListener('click', (e) => { if (!grid.classList.contains('is-select')) return; const c = e.target.closest('.k-rcard'); if (!c) return;
       e.preventDefault(); const on = !c.classList.contains('is-sel'); c.classList.toggle('is-sel', on); c.setAttribute('aria-pressed', String(on)); selUpdate(); });
     const q = root.querySelector('.k-rsearch');
-    if (q) q.addEventListener('input', () => { const n = U.norm(q.value); root.querySelectorAll('.k-rcard').forEach((c) => { c.hidden = n && !c.dataset.q.includes(n); }); });
+    if (q) q.addEventListener('input', () => { const n = U.norm(q.value); root.querySelectorAll('.k-rcard').forEach((c) => { c.hidden = n && !c.dataset.q.includes(n); });
+      root.querySelectorAll('.k-rhead').forEach((h) => { let c = h.nextElementSibling; while (c && c.matches('.k-rcard[hidden]')) c = c.nextElementSibling; h.hidden = !c || !c.matches('.k-rcard'); }); });
     const nf = root.querySelector('.k-note-add');
     if (nf) nf.addEventListener('submit', (e) => { e.preventDefault(); const t = nf.querySelector('[name=text]').value.trim(); if (!t) return;
       const r = K.recipe(kit(), nf.dataset.id); r.notes.push({ id: U.uid('n'), date: U.today(), text: t }); S.commit(); ui.toast('Note ajoutée', 'success'); });

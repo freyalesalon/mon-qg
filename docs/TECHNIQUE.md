@@ -144,7 +144,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `finance` et `settings.horse` ne sont plus partagés (`RETIRED`) : copie privée enregistrée chez la personne `moi`, puis fiche retirée de l'espace commun ; effacés des appareils des autres membres. `js/sheet-feed.js` supprimé.
 - `S.fixPeople` : une fiche par personne, données rattachées (`S.remapIds`). Un envoi d'une ancienne version qui rajoute des doublons est nettoyé sans être renvoyé.
 - Chantiers : `S.goals()` les exclut des objectifs, `S.isWorksTask()` exclut leurs étapes et achats du ménage. Un objectif du domaine Maison créé depuis Objectifs reste un objectif (`chantier: null`).
-- `index.html` : les fichiers portent `?v=3.29.1`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
+- `index.html` : les fichiers portent `?v=3.30`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
 
 ## v3.23 — Horaires partagés, prénoms, cuisine
 
@@ -201,3 +201,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 ## v3.29.1
 
 - Import Instagram : lecture directe du format actuel (`label_values`, intitulés français), vérifiée sur un vrai export. L’ancien lecteur reste en secours.
+
+## v3.30 — Recettes rangées
+
+- Livre de recettes : `par=repas` (défaut), `par=ingredient` ou `par=az`, et `groupe=` pour n'afficher qu'un groupe. `K.mealOf` part de la catégorie ; `K.mainOf` devine l'ingrédient principal (nom, puis ingrédients), sauf si `recipe.main` a été choisi à la main.

@@ -10,6 +10,36 @@
   K.normRecipe = (r) => Object.assign({ id: U.uid('r'), name: 'Recette', category: 'Plat', servings: 4, prepMin: null, cookMin: null,
     ingredients: [], steps: '', tags: [], notes: [], prepAhead: null, favorite: false, demo: false, createdAt: new Date().toISOString() }, r);
 
+  // ---------- Rangement du livre : par repas ou par ingrédient principal ----------
+  K.MEALS = ['Petit-déjeuner', 'Midi et soir', 'Goûter et dessert', 'Sauces et boissons'];
+  K.mealOf = (r) => { const c = U.norm(r.category);
+    return /petit dej|brunch/.test(c) ? K.MEALS[0] : /dessert|gouter|gateau|biscuit|patisserie|sucre/.test(c) ? K.MEALS[2] : /sauce|boisson|cocktail|sirop|condiment/.test(c) ? K.MEALS[3] : K.MEALS[1]; };
+  // Dans l'ordre de priorité : la viande ou le poisson l'emporte sur l'accompagnement.
+  const MAINS = [
+    ['Poulet et volaille', /\b(poulets?|dindes?|dindonneau|canards?|volailles?|pintades?|magrets?|coquelets?)\b/],
+    ['Bœuf et veau', /\b(boeufs?|veau|steaks?|bavettes?|paleron|entrecotes?|rumsteck|bolognaise|viande hachee)\b/],
+    ['Porc et charcuterie', /\b(porcs?|lardons?|jambons?|saucisses?|chorizo|bacon|pancetta|guanciale|travers|merguez|chipolatas?)\b/],
+    ['Agneau', /\b(agneau|mouton|gigot)\b/],
+    ['Poisson et fruits de mer', /\b(poissons?|saumons?|thon|cabillaud|colin|lieu noir|truites?|sardines?|maquereaux?|crevettes?|gambas|moules|saint jacques|calamars?|surimi|crabe|merlu|dorades?)\b/],
+    ['Pâtes', /\b(pates|spaghettis?|tagliatelles?|pennes?|fusillis?|macaronis?|coquillettes?|lasagnes?|gnocchis?|raviolis?|nouilles?|ramens?|linguines?|torsades|farfalles?)\b/],
+    ['Riz, semoule et céréales', /\b(riz|risotto|semoule|couscous|boulgour|quinoa|polenta|ble|epeautre)\b/],
+    ['Pommes de terre', /\b(pommes? de terre|patates?|frites|puree|grenailles?)\b/],
+    ['Légumes secs', /\b(lentilles?|pois chiches?|pois casses|haricots? (rouges?|blancs?|noirs?)|houmous|falafels?)\b/],
+    ['Œufs', /\b(oeufs?|omelettes?)\b/],
+    ['Légumes', /\b(legumes?|courgettes?|aubergines?|carottes?|poireaux?|potirons?|potimarrons?|courges?|butternut|brocolis?|choux?|epinards?|champignons?|tomates?|poivrons?|endives?|haricots verts|petits pois|betteraves?|navets?|fenouil|asperges?|concombres?|salades?|oignons?)\b/],
+    ['Fromage', /\b(fromages?|chevre|mozzarella|feta|reblochon|comte|raclette|camembert|burrata|halloumi)\b/]
+  ];
+  K.MAINS = MAINS.map((m) => m[0]).concat('Autre');
+  // « bouillon de poule », « sauce poisson » ou « pâte de curry » ne font pas le plat.
+  const aside = (s) => U.norm(String(s).replace(/œ/gi, 'oe')).replace(/\b(bouillons?|fonds?|cubes?|sauces?|vinaigres?|farines?|fecules?|graisses?) (de |d )?(poules?|volailles?|poulets?|boeufs?|veau|legumes?|poissons?|riz|ble|pommes? de terre|canards?|porc|tomates?|huitres?)\b/g, ' ').replace(/\bpates? (de|a|brisees?|feuilletees?|sablees?) ?/g, ' ');
+  K.mainAuto = (r) => {
+    if (K.mealOf(r) !== K.MEALS[1]) return '';
+    const hit = (t) => (MAINS.find((m) => m[1].test(t)) || [])[0];
+    return hit(aside(r.name)) || hit((r.ingredients || []).map((i) => aside(i.name)).join(' , ')) || 'Autre';
+  };
+  // Le choix fait à la main passe toujours devant.
+  K.mainOf = (r) => r.main || K.mainAuto(r);
+
   // ---------- Ingrédients ----------
   const UNITS = [
     [/^(kg|kilos?|kilogrammes?)$/i, 'g', 1000], [/^(g|gr|grammes?)$/i, 'g', 1], [/^(mg)$/i, 'g', 0.001],

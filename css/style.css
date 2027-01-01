@@ -2425,3 +2425,12 @@ button.cyc-cell { padding: 0; min-width: 0; width: 100%; color: inherit; backgro
 /* v3.29 — hors vacances scolaires */
 .rec-hol { margin-top: .7rem; } .rec-hol[hidden], .rec-zone[hidden] { display: none; } .rec-zone { margin: .4rem 0 0 1.9rem; display: grid; gap: .3rem; } .rec-zone select { max-width: 100%; }
 .drum-hol { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .7rem; font-size: .9rem; } .drum-hol select { max-width: 100%; }
+
+/* Livre de recettes : rangement */
+.k-sort { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .2rem 0 .6rem; } .k-sort > span { font-weight: 600; margin-right: .2rem; }
+.k-pill { display: inline-flex; align-items: center; gap: .35rem; min-height: 38px; padding: .3rem .9rem; border-radius: 999px; background: #F4EEF7; color: #50365E; font-size: .92rem; font-weight: 600; text-decoration: none; }
+.k-pill.is-on { background: #50365E; color: #fff; } .k-cats { margin-bottom: .9rem; }
+.k-rhead { grid-column: 1 / -1; margin: .7rem 0 0; font-size: 1.3rem; } .k-rhead:first-child { margin-top: 0; } .k-rhead[hidden] { display: none; }
+[data-theme="sombre"] .k-pill { background: #3A2F45; color: #E7D9EB; } [data-theme="sombre"] .k-pill.is-on { background: #E7D9EB; color: #2B2233; }
+.k-rhead { font-family: var(--font-title); }
+@media (max-width: 700px) { .k-sort > span { width: 100%; } .k-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; } .k-cats .k-pill { flex: none; white-space: nowrap; } }
