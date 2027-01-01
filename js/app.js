@@ -180,7 +180,13 @@
     });
     // Changement de jour pendant que l'application reste ouverte.
     let day = U.today();
-    setInterval(() => { if (U.today() !== day) { day = U.today(); QG.render(); } }, 60000);
+    let night = QG.evening.night();
+    setInterval(() => {
+      if (U.today() !== day) { day = U.today(); night = QG.evening.night(); QG.render(); return; }
+      // La checklist du soir apparaît ou disparaît toute seule, sans interrompre une saisie.
+      const f = document.activeElement; const busy = (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) || document.querySelector('#modal-root [role=dialog]');
+      if (QG.evening.night() !== night && !busy) { night = QG.evening.night(); if (QG.route.name === 'aujourdhui') QG.render(); }
+    }, 60000);
     QG.render();
     // Agenda du salon : relu à chaque ouverture, puis au retour sur l'onglet après 30 min.
     const salon = () => {

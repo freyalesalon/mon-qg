@@ -167,6 +167,7 @@
           ${H.hero({ today, who, hello, name, d, nbRdv, cash: null, weekMode, quote: QG.affirmCard ? QG.affirmCard(today, { compact: true }) : '' })}
           <div class="h4-side">${H.menu(st, today)}${H.routines(routines, doneRoutines, weekMode)}</div>
         </div>
+        ${QG.evening ? QG.evening.home(who) : ''}
         ${agenda}
         <div class="hg">
           ${H.reseaux(st, today, who)}

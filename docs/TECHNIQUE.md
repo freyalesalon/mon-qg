@@ -144,7 +144,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `finance` et `settings.horse` ne sont plus partagés (`RETIRED`) : copie privée enregistrée chez la personne `moi`, puis fiche retirée de l'espace commun ; effacés des appareils des autres membres. `js/sheet-feed.js` supprimé.
 - `S.fixPeople` : une fiche par personne, données rattachées (`S.remapIds`). Un envoi d'une ancienne version qui rajoute des doublons est nettoyé sans être renvoyé.
 - Chantiers : `S.goals()` les exclut des objectifs, `S.isWorksTask()` exclut leurs étapes et achats du ménage. Un objectif du domaine Maison créé depuis Objectifs reste un objectif (`chantier: null`).
-- `index.html` : les fichiers portent `?v=3.24`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
+- `index.html` : les fichiers portent `?v=3.25`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
 
 ## v3.23 — Horaires partagés, prénoms, cuisine
 
@@ -157,3 +157,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `js/insta.js` (`QG.insta`) lit l'export Instagram (.zip, .json ancien et nouveau format, .html) sur l'appareil. `state.insta` est privé : `items` à trier (600 au plus), `seen` = codes déjà triés ou écartés, pour qu'un réimport ne les ramène pas. Page `#/insta` (`js/views/insta.js`).
 - Une idée ou une envie issue d'un post garde `link`, affiché seulement s'il passe `QG.insta.safeLink`.
 - `js/views/moves.js` : `wellbeing.moves[personne]` (renfo, marche). Ni série ni pénalité.
+
+## v3.25 — Checklist du soir
+
+- `js/views/evening.js` (`QG.evening`) : `wellbeing.evening[personne]`, privé. Carte sur l'accueil de 20 h à 4 h (après minuit, c'est encore la veille). Seul le dernier soir est gardé.

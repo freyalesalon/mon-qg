@@ -541,6 +541,19 @@ async function step(name, fn) {
     await page.locator('.mv-d.is-on').click(); await page.waitForFunction(() => !document.querySelector('.mv-d.is-on'));
   });
 
+  await step('checklist du soir : à partir de 20 h, encore là après minuit, vide le lendemain, modifiable', async () => {
+    const at = (iso) => page.evaluate((t) => { QG.U._fakeNow = t; QG.render(); }, iso); const on = () => page.locator('.ev-i.is-on').count();
+    await page.goto(URL + '#/aujourdhui'); await at('2027-01-05T18:55:00Z'); assert.strictEqual(await page.locator('.ev-card').count(), 0);
+    await at('2027-01-05T19:05:00Z'); await page.locator('.ev-i', { hasText: 'Préparer les affaires' }).click(); await page.locator('.ev-i.is-on').waitFor(); await page.locator('.ev-next', { hasText: 'rendez-vous' }).waitFor();
+    if (SHOTS) { await page.locator('.ev-card').screenshot({ path: path.join(SHOTS, 'soir.png') }); }
+    await at('2027-01-06T00:30:00Z'); assert.strictEqual(await on(), 1); await at('2027-01-06T05:00:00Z'); assert.strictEqual(await page.locator('.ev-card').count(), 0);
+    await at('2027-01-06T20:00:00Z'); assert.strictEqual(await on(), 0);
+    await page.locator('.ev-card').getByText('Modifier').click(); await page.locator('[role=dialog] textarea').fill('Lire\nDormir'); await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await page.locator('.ev-i', { hasText: 'Lire' }).click(); await page.locator('.ev-i', { hasText: 'Dormir' }).click(); await page.getByText('Tout est prêt, bonne nuit').waitFor();
+    await page.locator('.ev-card').getByText('Modifier').click(); await page.getByRole('button', { name: 'Ne plus afficher' }).click(); await page.waitForFunction(() => !document.querySelector('.ev-card'));
+    await page.evaluate(() => { QG.U._fakeNow = null; QG.render(); }); await page.goto(URL + '#/bienetre'); await page.getByRole('button', { name: 'L’afficher le soir' }).click(); await page.locator('.ev-set', { hasText: 'Lire' }).waitFor();
+  });
+
   await step('chantiers absents des objectifs ; leurs étapes et achats absents du ménage', async () => {
     await page.goto(URL + '#/objectifs'); await page.locator('.page-head, h1').first().waitFor();
     assert.strictEqual(await page.locator('.project-card', { hasText: 'Repeindre le couloir' }).count(), 0);
