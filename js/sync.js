@@ -4,7 +4,7 @@
    - espace personnel users/{uid}/parts/{partie} : lisible seulement par ce compte (règles Firestore) ;
    - espace famille foyers/{code}/parts/{partie} : lisible seulement par les membres du foyer ;
    - ce qui est partagé : cuisine, listes d'envies communes, réglages communs (personnes, domaines, disponibilités,
-     travaux) et, dans les tâches / rendez-vous / objectifs, ce qui relève de la maison, de la famille,
+     travaux), plages de travail sans détail et, dans les tâches / rendez-vous / objectifs, ce qui relève de la maison, de la famille,
      de la cuisine, ou qui concerne une autre personne que soi. Jamais le professionnel (Freya),
      ni les finances, le cheval, le bien-être, les listes d'envies privées, la vision, les notes, le planner ;
    - on n'envoie que les parties modifiées, et on reçoit en direct celles modifiées ailleurs ;
@@ -20,8 +20,8 @@
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* plein */ } }, del: (k) => { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
 
   // ---------- Ce qui est partagé ----------
-  const SHARED_WHOLE = ['kitchen', 'famWishes'];
-  const MERGED = ['famWishes'];      // fusionné élément par élément au lieu de « le dernier gagne »
+  const SHARED_WHOLE = ['kitchen', 'famWishes', 'workHours'];
+  const MERGED = { famWishes: (a, b) => QG.wishes.merge(a, b), workHours: (a, b) => QG.workHours.merge(a, b) };      // fusionné élément par élément au lieu de « le dernier gagne »
   const RETIRED = ['finance'];       // partagé jusqu'à la v3.21, privé depuis : retiré de l'espace commun
   const SPLIT = ['tasks', 'events', 'projects'];
   const SHARED_SETTINGS = ['people', 'domains', 'availability', 'travaux', 'lunch'];
@@ -152,6 +152,7 @@
   Y.resumeChoice = () => { if (uid()) firstLink(); };
 
   // ---- Réception ----
+  let nameRepairs = 0;
   let ownHorse = false;   // les réglages du cheval ont déjà été reçus depuis l'espace privé
   // Réglages : on complète ceux de l'appareil sans jamais en retirer, et chaque espace ne fournit que les siens.
   const receiveSettings = (kind, incoming, inFoyer, force) => {
@@ -161,7 +162,11 @@
       inc = pick(inc, SHARED_SETTINGS, kind === 'f'); if (horse) inc.horse = horse;
     }
     if (kind === 'u' && inc.horse) ownHorse = true;
+    // Un prénom abîmé (« moi ») venu d'une ancienne version ne remplace pas le bon.
+    let fixed = false;
+    if (Array.isArray(inc.people)) inc.people.filter(S.brokenName).forEach((p) => { const mine = S.person(p.id); if (mine && !S.brokenName(mine)) { p.name = mine.name; fixed = true; } });
     S.state.settings = S.fixPeople({ settings: Object.assign({}, S.state.settings, inc) }).settings;
+    return fixed;
   };
   // Les finances étaient communes : la personne qui a créé l'espace les récupère en privé (voir retireShared).
   const recoverRetired = (k, data, force) => {
@@ -197,22 +202,24 @@
       if (!force && h === lastSynced[key]) return;
       const localJson = JSON.stringify(mine[kind][k] === undefined ? null : mine[kind][k]);
       if (hash(localJson) === h) { lastSynced[key] = h; return; }
-      const merged = MERGED.includes(k);
+      const merged = !!MERGED[k];
       const dirty = !merged && lastSynced[key] !== undefined && hash(localJson) !== lastSynced[key];
       if (!force && dirty && (data.at || 0) < Y.lastLocalChange) return;   // modifié ici plus récemment : c'est la version d'ici qui part
       if (!force && !snapTaken) { S.pushSnapshot('Avant une mise à jour venue d’un autre appareil'); snapTaken = true; }
       try {
         const incoming = JSON.parse(S.applyIdMap(data.json, (S.state.settings || {}).idMap));
         if (kind === 'f' && SPLIT.includes(k) && Array.isArray(incoming)) incoming.forEach((x) => { if (x && !isProDomain(S.state, x.domainId)) x.shared = true; });
-        if (merged) { S.state[k] = QG.wishes.merge(force ? null : S.state[k], incoming); lastSynced[key] = h; changed = true; return; }
+        if (merged) { S.state[k] = MERGED[k](force ? null : S.state[k], incoming); lastSynced[key] = h; changed = true; return; }
         if (k === 'settings') {
           const before = (S.state.settings.people || []).length;
-          receiveSettings(kind, incoming, inFoyer, force);
+          const fixed = receiveSettings(kind, incoming, inFoyer, force);
           const now = JSON.stringify(parts()[kind].settings);
           // Reçu d'une ancienne version qui rajoute des personnes en double : une fois nettoyé, rien de neuf.
           // On ne renvoie rien, sinon les deux versions se répondraient sans fin.
           const same = now === localJson && before === S.state.settings.people.length;
-          lastSynced[key] = same ? hash(localJson) : h; if (!same) changed = true;
+          // Un prénom réparé est renvoyé aux autres, deux fois au plus par ouverture.
+          const resend = fixed && nameRepairs++ < 2;
+          lastSynced[key] = same && !resend ? hash(localJson) : h; if (!same) changed = true;
           return;
         }
         S.state[k] = inFoyer ? Y.combine(k, incoming, mine[kind === 'u' ? 'f' : 'u'][k]) : incoming;
@@ -233,6 +240,7 @@
       if (applyDocs(kind, docs, false) && Y.status.lastAt) QG.ui.toast(kind === 'f' ? 'Mis à jour par ta famille' : 'Mis à jour depuis un autre appareil', 'info');
       set({ state: 'ok', lastAt: new Date().toISOString(), message: '' });
       if (kind === 'f') retireShared(docs);
+      if (QG.workHours) QG.workHours.update();
       schedule();   // envoie ce qui a été modifié ici pendant que l'appli était hors ligne
     };
     const onErr = (err) => set({ state: 'error', message: Y.message(err) });

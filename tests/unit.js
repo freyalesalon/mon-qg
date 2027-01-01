@@ -12,7 +12,7 @@ function load(fakeNow) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ['util', 'recurrence', 'store', 'demo', 'planner', 'cycle', 'business', 'editorial', 'review', 'salon-feed', 'horse', 'works', 'kitchen', 'affirmations', 'organize', 'reframe', 'school-holidays', 'wishes-data']) {
+  for (const f of ['util', 'recurrence', 'store', 'demo', 'planner', 'cycle', 'business', 'editorial', 'review', 'salon-feed', 'horse', 'works', 'kitchen', 'affirmations', 'organize', 'reframe', 'school-holidays', 'wishes-data', 'work-hours']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' });
   }
   ctx.QG.U._fakeNow = fakeNow;
@@ -1059,6 +1059,31 @@ test('envies → agenda : titre avec verbe, privé reste perso ; chantiers hors 
   const D = QG.wishes, st = S.state; const t = D.taskFor(st, D.add(st, 'livres', 'Titre', 'moi'), '2026-12-20');
   assert.strictEqual(t.title, 'Acheter : Titre'); assert.strictEqual(t.domainId, 'famille'); assert.strictEqual(D.taskFor(st, D.add(st, 'cadeaux', 'G', 'moi'), '2026-12-20').domainId, 'perso');
   assert.strictEqual(S.goals().map((p) => p.id).join(), 'o'); assert.strictEqual(st.tasks.filter((x) => S.isWorksTask(x)).map((x) => x.id).join(), 's');
+});
+test('prénoms en minuscules : jamais pris pour un identifiant, et retrouvés s’ils ont été remplacés', () => {
+  const { QG } = load(NOW); const S = QG.store;
+  const o = S.migrate({ settings: { people: [P('zoe', 'zoe'), P('max', 'max'), P('lou', 'lou', 1), P('tom', 'tom', 1)] }, tasks: [{ id: 't', title: 'zoe', ownerId: 'zoe' }] });
+  assert.strictEqual(o.settings.people.map((p) => p.id + '=' + p.name).join(), 'moi=zoe,conjoint=max,enfant1=lou,enfant2=tom'); assert.strictEqual(o.tasks[0].ownerId, 'moi'); assert.strictEqual(o.tasks[0].title, 'zoe');
+  assert.strictEqual(JSON.parse(S.applyIdMap(JSON.stringify({ people: [P('zoe', 'zoe')] }), o.settings.idMap)).people.map((p) => p.id + p.name).join(), 'moizoe');
+  o.settings.people[0].name = 'moi'; o.settings.people[1].name = 'conjoint'; S.restoreNames(o, []); assert.strictEqual(o.settings.people.map((p) => p.name).join(), 'Zoe,Max,lou,tom');
+  const q = S.migrate({ settings: { people: [P('moi', 'moi'), P('conjoint', 'B')] } }); S.restoreNames(q, [{ data: JSON.stringify({ settings: { people: [P('moi', 'moi')] } }) }, { data: JSON.stringify({ settings: { people: [P('moi', 'Zoé')] } }) }]); assert.strictEqual(q.settings.people[0].name, 'Zoé');
+});
+test('horaires partagés : une plage par jour, aucun détail, rien si désactivé ou si la lecture est plus ancienne', () => {
+  const { QG } = load(NOW); const S = QG.store, W = QG.workHours; const ev = (t, s, e, d) => ({ id: t, title: t, date: '2026-12-16', start: s, end: e, domainId: d, who: ['moi'] });
+  S.state = S.migrate({ events: [ev('Cliente secrète', '10:00', '11:30', 'freya-salon'), ev('Autre cliente', '16:00', '18:15', 'freya-salon'), ev('Kiné', '19:00', '20:00', 'perso')] });
+  const x = W.build(S.state, 'moi', null, 1000); assert.strictEqual(JSON.stringify(x.days), '{"2026-12-16":["10:00","18:15"]}'); assert.ok(!/secr|cliente|kin/i.test(JSON.stringify(x)));
+  S.state.workHours = { moi: x }; assert.strictEqual(W.build(S.state, 'moi', null, 2000), null);
+  assert.strictEqual(W.on(S.state, '2026-12-16', 'conjoint')[0].text, 'travaille de 10 h à 18 h 15'); assert.strictEqual(W.on(S.state, '2026-12-17', 'conjoint')[0].range, null); assert.strictEqual(W.on(S.state, '2026-12-16', 'moi').length, 0);
+  S.state.workHours.moi = Object.assign({}, x, { src: 'agenda en ligne', read: '2026-12-15T06:00:00Z' }); S.state.events = [];
+  assert.strictEqual(W.build(S.state, 'moi', null, 3000), null); assert.strictEqual(W.build(S.state, 'moi', { at: '2026-12-14T06:00:00Z' }, 3000), null);
+  S.state.settings.shareHours = false; assert.strictEqual(JSON.stringify(W.build(S.state, 'moi', null, 4000).days), '{}');
+  assert.strictEqual(W.merge({ moi: { at: 1 } }, { moi: { at: 2 } }).moi.at, 2); assert.strictEqual(W.merge({ moi: { at: 2 } }, {}).moi.at, 2);
+});
+test('cuisine : le conjoint par défaut, repas à venir compris, choix suivants gardés', () => {
+  const { QG } = load(NOW); const S = QG.store; const meal = (c) => ({ type: 'recipe', recipeId: 'r', cook: c });
+  const o = S.migrate({ kitchen: { recipes: [], prefs: { cook: 'moi' }, menus: { '2026-12-10': { diner: meal('moi') }, '2026-12-18': { diner: meal('moi') } } } });
+  assert.strictEqual(o.kitchen.prefs.cook, 'conjoint'); assert.strictEqual(o.kitchen.menus['2026-12-18'].diner.cook, undefined); assert.strictEqual(o.kitchen.menus['2026-12-10'].diner.cook, 'moi');
+  o.kitchen.menus['2026-12-18'].diner.cook = 'moi'; assert.strictEqual(S.migrate(o).kitchen.menus['2026-12-18'].diner.cook, 'moi');
 });
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);

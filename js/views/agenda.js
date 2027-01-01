@@ -88,7 +88,7 @@
           if (i >= 35 && d.slice(0, 7) !== first.slice(0, 7)) break;
           const evs = filterWho(R.eventsOn(st, d), qui);
           cells.push(`<button type="button" class="month-cell ${d.slice(0, 7) !== first.slice(0, 7) ? 'is-out' : ''} ${d === today ? 'is-today' : ''}" data-action="agenda-open-day" data-date="${d}" aria-label="${U.esc(U.fmtDay(d))}, ${U.plural(evs.length, 'rendez-vous', 'rendez-vous')}">
-            <span class="month-num">${+d.slice(8)}${QG.schoolHol.badge(d)}</span>
+            <span class="month-num">${+d.slice(8)}${QG.schoolHol.badge(d)}</span>${QG.workHours.line(d, null, true)}
             <span class="month-evs">${evs.slice(0, 3).map((e) => `<span class="month-ev" style="--ev:${evColor(e)}">${e.salon && !e.blocked ? `<i class="svc-dot svc-${QG.salonFeed.kind(e.service)}" style="--sc:${ui.svcColor(e.service)}" title="${U.esc(QG.salonFeed.short(e.service))}"></i>` : ''}${e.allDay ? '' : e.start + ' '}${U.esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="muted small">+${evs.length - 3}</span>` : ''}</span>
             ${evs.length ? `<span class="month-dots" aria-hidden="true">${evs.slice(0, 4).map((e) => `<i style="background:${evColor(e)}"></i>`).join('')}</span>` : ''}
           </button>`);
@@ -287,6 +287,7 @@
               <p class="field-hint">Rempli = rendez-vous fait et compté dans les chiffres de Freya. Laisse vide tant qu’il n’a pas eu lieu.</p></div>
           </div>
           ${ui.field('Date', `<input type="date" name="date" value="${e.date}" required>`, e.recurrence ? 'Date de la première occurrence de la série.' : '')}
+          <div class="span-2 wh-hint" aria-live="polite"></div>
           <label class="check allday-check"><input type="checkbox" name="allDay" ${e.allDay ? 'checked' : ''}><span>Toute la journée</span></label>
           ${ui.field('Début', ui.timePick('start', e.start || '09:00'))}
           ${ui.field('Fin', ui.timePick('end', e.end || (S.isPaidDomain(e.domainId) ? '10:30' : '10:00')))}
@@ -362,6 +363,14 @@
           const allDay = m.querySelector('[name=allDay]');
           const sync = () => { m.querySelectorAll('[name=start],[name=end]').forEach((i) => { i.closest('.field').hidden = allDay.checked; }); };
           allDay.addEventListener('change', sync); sync();
+          // Horaires de travail de l'autre personne ce jour-là, et si le rendez-vous tombe dedans.
+          const whHint = () => {
+            const v = (n) => m.querySelector(`[name=${n}]`).value; const d = v('date'); if (!U.isISODate(d)) return;
+            m.querySelector('.wh-hint').innerHTML = QG.workHours.on(S.state, d, S.state.settings.currentPerson).map((x) => {
+              const inside = x.range && (allDay.checked || !x.range[0] || (v('start') < x.range[1] && v('end') > x.range[0]));
+              return `<p class="hint-box ${inside ? 'hint-warn' : ''}">${ui.icon(inside ? 'alert' : 'briefcase')}<span>${U.esc(x.name)} ${U.esc(x.text)} ce jour-là.</span></p>`; }).join('');
+          };
+          ['date', 'start', 'end', 'allDay'].forEach((n) => m.querySelector(`[name=${n}]`).addEventListener('change', whHint)); whHint();
           const freq = m.querySelector('[name=recFreq]');
           const syncRec = () => { m.querySelector('#rec-days').hidden = freq.value !== 'weekly'; m.querySelectorAll('.rec-row .inline-field').forEach((l) => { l.hidden = !freq.value; }); };
           freq.addEventListener('change', syncRec); syncRec();

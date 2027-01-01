@@ -88,8 +88,8 @@
 
     return `
       <section class="card salon-card">
-        <header class="card-head"><h2>${ui.icon('sparkle')}${U.esc(dom.name)} · <button type="button" class="btn-link biz-month" data-action="biz-detail-open" title="Voir les rendez-vous et encaissements du mois">${U.esc(U.cap(U.fmtMonth(month + '-01')))}</button></h2>
-          <div class="nav-arrows">${nav(B.prevMonth(month), 'Mois précédent', 'chevronLeft')}${isCur ? '' : `<a class="btn btn-soft btn-sm" href="#/freya">Ce mois-ci</a>${nav(B.prevMonth(month, -1), 'Mois suivant', 'chevronRight')}`}
+        <header class="card-head"><h2 class="biz-nav">${nav(B.prevMonth(month), 'Mois précédent', 'chevronLeft')}<button type="button" class="btn-link biz-month" data-action="biz-detail-open" title="Voir les rendez-vous et encaissements du mois">${U.esc(U.cap(U.fmtMonth(month + '-01')))}</button>${isCur ? `<span class="icon-btn is-off" aria-hidden="true">${ui.icon('chevronRight')}</span>` : nav(B.prevMonth(month, -1), 'Mois suivant', 'chevronRight')}</h2>
+          <div class="nav-arrows">${isCur ? '' : '<a class="btn btn-soft btn-sm" href="#/freya">Ce mois-ci</a>'}
             <button type="button" class="icon-btn" data-action="biz-settings" aria-label="Réglages du salon : objectif et provision" title="Objectif et provision">${ui.icon('settings')}</button></div></header>
         ${tiles.replace(/<div class="kpi kpi-cash">/g, '<div class="kpi kpi-cash" role="button" tabindex="0" data-action="biz-detail-open" title="Voir le détail">').replace('<div class="kpi kpi-total">', '<div class="kpi kpi-total" role="button" tabindex="0" data-action="biz-detail-open" title="Voir le détail">')}
         ${detail}

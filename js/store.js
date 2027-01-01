@@ -107,6 +107,7 @@
     vision: S.emptyVision(),
     wishes: { items: [], cats: [], budget: '' },       // envies : mes listes privées (cadenas)
     famWishes: { items: [], cats: [], gone: {} },      // envies : listes communes à toute la famille
+    workHours: {},         // horaires de travail partagés (plages sans détail), voir js/work-hours.js
     weekNotes: {}          // { lundi: { priorities: [{ id, text, done }], note } } (planner)
   });
   // Cuisine : recettes, menus { 'AAAA-MM-JJ': { dejeuner, diner } }, courses par semaine { lundi: { removed, checked, extra } }.
@@ -115,7 +116,7 @@
   S.peopleOf = (t) => [t.ownerId].concat((t.withIds || []).filter((x) => x !== t.ownerId));
   // Vision : phrases du jour (les tiennes + celles fournies, masquables) et vision board (images dans IndexedDB).
   S.emptyVision = () => ({ enabled: true, themes: ['argent', 'bonheur', 'serenite', 'reussite'], custom: [], hidden: [], favorites: [], board: [] });
-  S.emptyKitchen = () => ({ recipes: [], menus: {}, shopping: {}, prefs: { exclusions: [], defaultServings: 4, notes: '', cook: 'moi', cookTasks: true } });
+  S.emptyKitchen = () => ({ recipes: [], menus: {}, shopping: {}, prefs: { exclusions: [], defaultServings: 4, notes: '', cook: 'conjoint', cookV: 2, cookTasks: true } });
   // Finances (privé) : liens vers les deux Google Sheets. « family » = anciens montants saisis, plus affichés mais conservés.
   S.emptyFinance = () => ({ sheetUrl: '', sheetUrlPro: '', family: { available: null, savings: null, groceriesBudget: null, groceriesSpent: null, bills: [], updatedAt: null } });
 
@@ -213,29 +214,23 @@
     if (kids[1]) map[kids[1].id] = 'enfant2';
     const olds = Object.keys(map).filter((k) => k && k !== map[k] && !/^[a-z]_|^p_|^u_/.test(k) && k.length < 20);
     if (!olds.length) return st;
-    let raw = JSON.stringify(st);
-    olds.forEach((o) => { raw = raw.split(JSON.stringify(o)).join(JSON.stringify(map[o])); });
-    const out = JSON.parse(raw);
+    const out = S.remapIds(st, Object.fromEntries(olds.map((o) => [o, map[o]])));
     // La correspondance reste dans les données (pas dans le code) : un autre appareil peut ainsi convertir ce qu'il reçoit.
     const idMap = Object.assign({}, (out.settings && out.settings.idMap) || {}); olds.forEach((o) => { idMap[o] = map[o]; });
     out.settings.idMap = idMap; S.remapped = true;
     return out;
   };
-  // La table de correspondance elle-même (settings.idMap) est laissée intacte : la convertir la rendrait inutilisable.
-  S.applyIdMap = (json, idMap) => {
-    if (!idMap) return json;
-    const keep = []; json = json.replace(/"idMap":\{[^}]*\}/g, (m) => { keep.push(m); return `"idMap":{"#":${keep.length - 1}}`; });
-    Object.keys(idMap).forEach((o) => { if (o !== idMap[o]) json = json.split(JSON.stringify(o)).join(JSON.stringify(idMap[o])); });
-    return json.replace(/"idMap":\{"#":(\d+)\}/g, (m, n) => keep[+n]);
-  };
+  S.applyIdMap = (json, idMap) => (idMap && Object.keys(idMap).some((o) => o !== idMap[o]) ? JSON.stringify(S.remapIds(JSON.parse(json), idMap)) : json);
   // Remplace des identifiants de personnes partout (valeurs, clés, clés composées « personne:… » et « …|personne »).
   // Si les deux identifiants ont des données, elles sont réunies ; en cas de conflit, celles du bon identifiant restent.
   S.remapIds = (v, map) => {
     const id = (x) => (Object.prototype.hasOwnProperty.call(map, x) ? map[x] : x);
     const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
     const join = (a, b) => { Object.keys(b).forEach((k) => { if (!(k in a)) a[k] = b[k]; else if (isObj(a[k]) && isObj(b[k])) join(a[k], b[k]); }); return a; };
+    // Ce que tu écris (prénoms, titres, notes…) n'est jamais un identifiant, même s'il s'écrit pareil.
+    const WRITTEN = ['name', 'title', 'text', 'note', 'notes', 'description', 'label', 'client', 'location', 'subject', 'free'];
     const walk = (x, key) => {
-      if (typeof x === 'string') return key === 'name' || key === 'title' || key === 'text' ? x : id(x);
+      if (typeof x === 'string') return WRITTEN.includes(key) ? x : id(x);
       if (Array.isArray(x)) { const out = x.map((y) => walk(y)); return x.some((y) => typeof y === 'string' && id(y) !== y) ? out.filter((y, i) => out.indexOf(y) === i) : out; }
       if (!isObj(x)) return x;
       const out = {}; const late = [];
@@ -275,6 +270,23 @@
     out.settings.people = keep; S.peopleFixed = true;
     return out;
   };
+  // Prénom remplacé par l'identifiant (« moi ») jusqu'à la v3.22.1 : on le retrouve dans l'ancien identifiant ou les copies de sécurité.
+  S.brokenName = (p) => S.MAIN_PEOPLE.includes(p.id) && [p.id, PLACEHOLDER[p.id].toLowerCase()].includes(String(p.name || '').trim().toLowerCase());
+  S.restoreNames = (st, snaps) => {
+    const people = ((st || {}).settings || {}).people || []; let n = 0;
+    people.filter(S.brokenName).forEach((p) => {
+      let name = null;
+      (snaps || []).some((sn) => { try {
+        const l = JSON.parse(sn.data).settings.people; const hasMain = l.some((x) => S.MAIN_PEOPLE.includes(x.id)); const same = l.filter((x) => !!x.kid === !!p.kid);
+        const q = hasMain ? l.find((x) => x.id === p.id) : same[['moi', 'enfant1'].includes(p.id) ? 0 : 1];
+        if (q && q.name && !S.brokenName(Object.assign({}, q, { id: p.id }))) name = q.name;
+      } catch (e) { /* copie illisible : suivante */ } return !!name; });
+      const map = st.settings.idMap || {};
+      if (!name) name = Object.keys(map).find((o) => map[o] === p.id && /^[a-zà-ÿ-]{2,}$/i.test(o) && !S.brokenName({ id: p.id, name: o })) || null;
+      if (name) { p.name = U.cap(name); n++; }
+    });
+    return n;
+  };
   // Retire à la main une fiche en trop, en rattachant ses tâches et rendez-vous à la bonne personne.
   S.mergePerson = (fromId, toId) => {
     if (S.MAIN_PEOPLE.includes(fromId) || !S.person(toId) || fromId === toId) return false;
@@ -308,6 +320,11 @@
     ((out.settings || {}).domains || []).forEach((d) => { if (isGreen(d.color)) d.color = '#B5487A'; });
     (out.events || []).forEach((e) => { if (isGreen(e.color)) e.color = '#B5487A'; });
     out.kitchen = Object.assign(S.emptyKitchen(), st.kitchen || {}); out.kitchen.prefs = Object.assign(S.emptyKitchen().prefs, (st.kitchen || {}).prefs || {});
+    // v3.23 : c'est le conjoint qui cuisine, sauf précision. Les repas à venir suivent ce réglage ; les choix faits ensuite sont gardés.
+    if (st.kitchen && (!st.kitchen.prefs || st.kitchen.prefs.cookV !== 2)) {
+      const pf = out.kitchen.prefs; pf.cook = 'conjoint'; pf.cookV = 2;
+      Object.keys(out.kitchen.menus || {}).filter((d) => d >= U.today()).forEach((d) => Object.values(out.kitchen.menus[d]).forEach((m) => { if (m && m.cook === 'moi') delete m.cook; }));
+    }
     out.finance = Object.assign(S.emptyFinance(), st.finance || {}); out.finance.family = Object.assign(S.emptyFinance().family, (st.finance || {}).family || {});
     out.settings.horse = Object.assign({}, ds.horse, s.horse || {}); out.settings.horse.paid = Object.assign({}, (s.horse || {}).paid);
     out.tasks = (st.tasks || []).map(S.normTask);
@@ -378,6 +395,7 @@
       S.pushSnapshot('Avant mise à jour du format des données', raw);
     }
     S.state = S.migrate(parsed);
+    if (S.restoreNames(S.state, S.snapshots())) S.save();
     if (S.remapped) { S.pushSnapshot('Avant conversion des identifiants de personnes', raw); S.save(); }
     else if (S.peopleFixed) { S.pushSnapshot('Avant suppression des personnes en double', raw); S.save(); }
     if (QG.kitchen && QG.kitchen.syncTasks(S.state)) S.save();   // repas du menu → tâches de cuisine à jour dès l'ouverture

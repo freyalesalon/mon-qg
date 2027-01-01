@@ -6,7 +6,7 @@
   const K = {};
   K.SLOTS = [['dejeuner', 'Midi'], ['diner', 'Soir']];
   K.CATEGORIES = ['Plat', 'Entrée', 'Dessert', 'Soupe', 'Salade', 'Gâteau / goûter', 'Petit-déjeuner', 'Sauce', 'Boisson'];
-  K.empty = () => ({ recipes: [], menus: {}, shopping: {}, prefs: { exclusions: [], defaultServings: 4, notes: '', cook: 'moi', cookTasks: true } });
+  K.empty = () => ({ recipes: [], menus: {}, shopping: {}, prefs: { exclusions: [], defaultServings: 4, notes: '', cook: 'conjoint', cookV: 2, cookTasks: true } });
   K.normRecipe = (r) => Object.assign({ id: U.uid('r'), name: 'Recette', category: 'Plat', servings: 4, prepMin: null, cookMin: null,
     ingredients: [], steps: '', tags: [], notes: [], prepAhead: null, favorite: false, demo: false, createdAt: new Date().toISOString() }, r);
 
@@ -208,7 +208,7 @@
       const s = K.slot(k, d, sl);
       K.dishes(k, s).forEach(({ r, servings, i }) => {
       const sfx = i ? '|' + r.id : '';
-      const who = s.cook || k.prefs.cook || 'moi';
+      const who = s.cook || k.prefs.cook || 'conjoint';
       const when = `${U.WEEKDAYS[U.weekday(d)]} ${sl === 'diner' ? 'soir' : 'midi'}`;
       const sig = [r.id, r.name, servings, who, r.prepMin, r.prepAhead ? r.prepAhead.text + r.prepAhead.daysBefore : ''].join('|');
       const pm = +r.prepMin || 0;

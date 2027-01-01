@@ -2,7 +2,7 @@
 (function (QG) {
   'use strict';
   const U = QG.U, ui = QG.ui, S = QG.store;
-  QG.VERSION = '3.22.1 (nos envies, finances privées)';
+  QG.VERSION = '3.23 (horaires partagés)';
 
   const section = (id, title, icon, content, intro = '') => `
     <section class="card settings-card" id="${id}">
@@ -214,6 +214,8 @@
             <label class="field"><span class="field-label">C’est</span><select name="role">${opts}</select></label>
             <div class="btn-row span-2"><button type="submit" class="btn btn-primary">Inviter</button></div></form>
             <p class="field-hint">Ensuite, sur son téléphone : ouvrir Mon QG › Réglages › Mes appareils › son e-mail, un mot de passe, le code <strong>${U.esc(Y.code())}</strong> › « Créer mon compte ». Il faut les deux : le code seul ne suffit pas.</p>` : '<p class="muted small">Tous les adultes sont dans l’espace. La vue des enfants viendra plus tard.</p>') : ''}
+          <label class="check"><input type="checkbox" data-change="share-hours" ${S.state.settings.shareHours === false ? '' : 'checked'}><span>Montrer mes horaires de travail à ma famille (« travaille de 9 h à 18 h »)</span></label>
+          <p class="field-hint">Seulement l’heure du premier et du dernier rendez-vous de chaque jour : ni cliente, ni prestation, ni nombre de rendez-vous.</p>
           <p class="field-hint">Partagé : maison, famille, cuisine, nos envies, agenda familial et tout ce qui concerne une autre personne que toi. Privé : Freya, finances, bien-être, objectifs perso, listes d’envies à cadenas, vision, notes.</p>`;
         }
       }
@@ -285,6 +287,7 @@
   QG.actions['set-theme'] = (el) => { S.state.settings.theme = el.value; S.commit(); };
   QG.actions['set-motion'] = (el) => { S.state.settings.motion = el.value; S.commit(); };
   QG.actions['person-merge'] = (el) => { const to = el.closest('.person-extra').querySelector('[name=to]').value; if (S.mergePerson(el.dataset.id, to)) ui.toast('Fiche retirée, tâches et rendez-vous rattachés', 'success'); };
+  QG.actions['share-hours'] = (el) => { S.state.settings.shareHours = el.checked; S.commit(); QG.workHours.update(); ui.toast(el.checked ? 'Tes horaires sont visibles par ta famille' : 'Tes horaires ne sont plus partagés', 'success'); };
   QG.actions['set-person-name'] = (el) => { const v = el.value.trim(); if (!v) return; S.person(el.dataset.id).name = v; S.commit(); };
   QG.actions['set-domain-name'] = (el) => { const v = el.value.trim(); if (!v) return; S.domain(el.dataset.id).name = v; saved(); };
   QG.actions['set-domain-pro'] = (el) => { S.domain(el.dataset.id).pro = el.checked; saved(); };

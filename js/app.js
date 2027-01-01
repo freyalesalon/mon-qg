@@ -170,6 +170,7 @@
     const S = QG.store;
     S.load();
     S.onChange(QG.render);
+    let wh = null; S.onChange(() => { clearTimeout(wh); wh = setTimeout(() => QG.workHours && QG.workHours.update(), 1500); });
     window.addEventListener('hashchange', QG.render);
     // Si l'application est ouverte dans deux onglets, on recharge les données de l'autre onglet
     // au lieu de les écraser.
@@ -185,11 +186,11 @@
     const salon = () => {
       const F = QG.salonFeed; if (!F || !F.url()) return;
       F.lastTry = Date.now();
-      F.refresh().then(() => { if (['aujourdhui', 'agenda'].includes(QG.route.name) && !document.querySelector('.modal-backdrop, dialog[open]')) QG.render(); });
+      F.refresh().then(() => { if (QG.workHours) QG.workHours.update(); if (['aujourdhui', 'agenda'].includes(QG.route.name) && !document.querySelector('.modal-backdrop, dialog[open]')) QG.render(); });
     };
     salon();
     // Synchronisation entre appareils (si un compte est connecté sur cet appareil).
-    try { if (QG.sync) { QG.sync.init(); QG.sync.onStatus(() => { if (QG.route.name === 'reglages' && !document.querySelector('.modal-backdrop, dialog[open]')) QG.render(); }); } } catch (e) { console.warn('Synchronisation indisponible', e); }
+    try { if (QG.sync) { QG.sync.init(); QG.sync.onStatus(() => { const f = document.activeElement; const typing = f && f.closest('#view') && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'checkbox'; if (!typing && QG.route.name === 'reglages' && !document.querySelector('.modal-backdrop, dialog[open]')) QG.render(); }); } } catch (e) { console.warn('Synchronisation indisponible', e); }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && QG.salonFeed && Date.now() - (QG.salonFeed.lastTry || 0) > 30 * 60000) salon();
     });

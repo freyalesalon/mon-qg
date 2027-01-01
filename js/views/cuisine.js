@@ -42,7 +42,7 @@
       body: `<div class="k-pick">
         <div class="k-pick-top"><input type="search" class="k-search" placeholder="Chercher une recette…" aria-label="Chercher une recette">
           <label class="k-serv">Pour <input type="number" min="1" max="30" name="servings" value="${(cur && cur.servings) || k.prefs.defaultServings || 4}" aria-label="Nombre de personnes"> pers.</label>
-          <label class="k-serv">Qui cuisine ${ui.select('cook', S.state.settings.people.filter((pp) => !pp.kid).map((pp) => ({ value: pp.id, label: pp.name })), (cur && cur.cook) || k.prefs.cook || 'moi')}</label></div>
+          <label class="k-serv">Qui cuisine ${ui.select('cook', S.state.settings.people.filter((pp) => !pp.kid).map((pp) => ({ value: pp.id, label: pp.name })), (cur && cur.cook) || k.prefs.cook || 'conjoint')}</label></div>
         ${recipes.length ? `<div class="k-pick-list">${recipes.map((r) => { const ex = K.excluded(k, r); const on = K.dishes(k, cur).some((x) => x.recipeId === r.id); return `<button type="button" class="k-pick-r ${on ? 'is-on' : ''}" aria-pressed="${on}" data-r="${r.id}" data-q="${U.esc(U.norm(r.name + ' ' + r.category + ' ' + r.ingredients.map((i) => i.name).join(' ')))}">
             <b>${r.favorite ? '★ ' : ''}${U.esc(r.name)}</b><small>${U.esc(r.category)}${time(r) ? ' · ' + time(r) : ''}${ex.length ? ` · <span class="k-warn">contient ${U.esc(ex.join(', '))}</span>` : ''}</small></button>`; }).join('')}</div>`
           : `<p class="muted">Pas encore de recette. Ajoute-en dans l’onglet Recettes, ou note un repas libre ci-dessous.</p>`}
@@ -55,7 +55,7 @@
           const ids = [...m.querySelectorAll('.k-pick-r.is-on')].map((b) => b.dataset.r);
           if (!ids.length) { ui.toast('Touche au moins une recette (ou note un repas libre).', 'error'); return false; }
           const n = Math.max(1, +m.querySelector('[name=servings]').value || 4); const c = m.querySelector('[name=cook]');
-          save({ type: 'recipe', recipeId: ids[0], servings: n, more: ids.slice(1).map((id) => ({ recipeId: id, servings: n })), cook: c ? c.value : undefined });
+          save({ type: 'recipe', recipeId: ids[0], servings: n, more: ids.slice(1).map((id) => ({ recipeId: id, servings: n })), cook: c && c.value !== (k.prefs.cook || 'conjoint') ? c.value : undefined });
         } }]),
       onMount: (m) => {
         const q = m.querySelector('.k-search'); const serv = m.querySelector('[name=servings]');
@@ -119,7 +119,7 @@
         <div class="form-grid">
           <label class="field span-2"><span class="field-label">Ingrédients à éviter (séparés par des virgules)</span><input type="text" value="${U.esc((k.prefs.exclusions || []).join(', '))}" data-change="kit-exclusions" placeholder="ex. champignons, coriandre"></label>
           <label class="field"><span class="field-label">Nombre de personnes par défaut</span><input type="number" min="1" max="20" value="${k.prefs.defaultServings || 4}" data-change="kit-servings"></label>
-          <label class="field"><span class="field-label">Qui cuisine d’habitude</span>${ui.select('', S.state.settings.people.filter((pp) => !pp.kid).map((pp) => ({ value: pp.id, label: pp.name })), k.prefs.cook || 'moi', 'data-change="kit-cook"')}</label>
+          <label class="field"><span class="field-label">Qui cuisine d’habitude</span>${ui.select('', S.state.settings.people.filter((pp) => !pp.kid).map((pp) => ({ value: pp.id, label: pp.name })), k.prefs.cook || 'conjoint', 'data-change="kit-cook"')}</label>
           <label class="check span-2"><input type="checkbox" data-change="kit-cooktasks" ${k.prefs.cookTasks !== false ? 'checked' : ''}><span>Mettre les repas à cuisiner et ce qui est à anticiper dans le programme du jour</span></label>
           <label class="check span-2"><input type="checkbox" data-change="kit-autolo" ${k.prefs.autoLeftovers !== false ? 'checked' : ''}><span>Le dîner se reporte automatiquement en restes le lendemain midi (modifiable)</span></label>
           <label class="field span-2"><span class="field-label">Préférences (pour tes IA)</span><input type="text" value="${U.esc(k.prefs.notes || '')}" data-change="kit-notes" placeholder="ex. plats simples en semaine, poisson 1 fois par semaine"></label>

@@ -53,5 +53,19 @@ const APP = 'file://' + path.resolve(__dirname, '..', '..', 'index.html');
   await tel.evaluate((m) => QG.sync.signIn(m, 'petitephrase'), M); await wait(tel, () => QG.sync.status.state === 'ok' && QG.sync.status.lastAt && QG.store.state.wishes.items.length);
   assert.ok(await tel.evaluate(() => { const s = QG.store.state; return s.wishes.items[0].text === 'Cadeau secret' && s.finance.sheetUrl.includes('prive') && s.settings.horse.price === 17 && s.settings.people.length === 4 && s.famWishes.items.some((x) => x.text === 'Resto 1'); }));
   console.log('5. Nouvel appareil de moi : tout retrouvé, privé et commun');
+
+  // Horaires de travail : le conjoint voit la plage, jamais le détail ; et un prénom en minuscules survit à la synchro.
+  await moi.evaluate(() => { const S = QG.store; const d = QG.U.addDays(QG.U.today(), 1); S.state.events = S.state.events.filter((e) => e.date !== d && !e.recurrence); S.state.settings.idMap = Object.assign({}, S.state.settings.idMap, { zoe: 'moi' }); S.person('moi').name = 'zoe';
+    S.state.events.push(S.normEvent({ id: 'w1', title: 'Cliente Confidentielle', date: d, start: '09:30', end: '11:00', domainId: 'freya-salon', who: ['moi'] }), S.normEvent({ id: 'w2', title: 'Cliente Confidentielle', date: d, start: '15:00', end: '17:30', domainId: 'freya-salon', who: ['moi'] })); S.commit(); });
+  await wait(conj, () => QG.workHours.on(QG.store.state, QG.U.addDays(QG.U.today(), 1), 'conjoint').some((x) => x.name === 'zoe' && x.text === 'travaille de 9 h 30 à 17 h 30'));
+  await tel.waitForTimeout(2500); for (const p of [moi, tel, conj]) assert.strictEqual(await p.evaluate(() => QG.store.personName('moi')), 'zoe');
+  assert.ok(!(await conj.evaluate(() => JSON.stringify(QG.store.state))).includes('Confidentielle'));
+  await conj.evaluate(() => { location.hash = '#/aujourdhui?semaine=' + QG.U.addDays(QG.U.today(), 1); }); await conj.locator('.pl-day .wh', { hasText: '9 h 30 à 17 h 30' }).waitFor({ timeout: 5000 });
+  if (process.argv[2]) await conj.locator('.pl-day', { has: conj.locator('.wh', { hasText: '9 h 30 à 17 h 30' }) }).screenshot({ path: process.argv[2] + '/horaires.png' });
+  await conj.evaluate(() => QG.eventEditor.open(null, { date: QG.U.addDays(QG.U.today(), 1) })); await conj.locator('.wh-hint', { hasText: 'travaille de 9 h 30' }).waitFor({ timeout: 5000 });
+  if (process.argv[2]) await conj.screenshot({ path: process.argv[2] + '/rdv.png' });
+  await conj.evaluate(() => { QG.ui.closeModal(); const S = QG.store; S.state.events.push(S.normEvent({ id: 'duo', title: 'Dîner en amoureux', date: QG.U.addDays(QG.U.today(), 1), start: '20:00', end: '22:00', who: ['conjoint', 'moi'] })); S.commit(); });
+  await wait(moi, () => QG.store.state.events.some((e) => e.id === 'duo'));
+  console.log('6. Horaires visibles sans détail, rendez-vous à deux reçu, prénom en minuscules intact partout');
   console.log('erreurs JS :', errs.length ? errs : 'aucune'); await b.close(); if (errs.length) process.exit(1);
 })().catch((e) => { console.error('ÉCHEC', e.message); process.exit(1); });

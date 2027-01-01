@@ -275,7 +275,7 @@
         ${t ? `<button type="button" class="check-btn" data-action="task-toggle" data-id="${t.id}" aria-pressed="${!!done}" aria-label="Fait : ${U.esc(clean(dish.r.name))}">${ui.icon('check')}</button>` : ''}</span>`;
     };
     return `<section class="w w-menu"><a class="w-k" href="#/cuisine">Au menu aujourd’hui ${ui.icon('arrowRight', 'ic-inline')}</a>
-      <span class="menu-rows">${slots.map((x) => { const ds = K.dishes(k, x.s); const cook = x.s && x.s.type === 'recipe' ? S.personName(x.s.cook || k.prefs.cook || 'moi') : '';
+      <span class="menu-rows">${slots.map((x) => { const ds = K.dishes(k, x.s); const cook = x.s && x.s.type === 'recipe' ? S.personName(x.s.cook || k.prefs.cook || 'conjoint') : '';
         return `<span class="menu-row"><small>${x.lab}${cook ? ' · ' + U.esc(cook) + ' cuisine' : ''}${ds.length > 1 ? ` · ${ds.filter((dsh) => { const t = st.tasks.find((tk) => tk.kitchenRef === `cook|${today}|${x.sl}${dsh.i ? '|' + dsh.r.id : ''}`); return t && t.status === 'terminee'; }).length}/${ds.length} prêts` : ''}</small>
           ${ds.length ? ds.map((dish) => dishRow(x, dish)).join('') : `<b>${x.s ? U.esc(clean(K.slotLabel(k, x.s))) : '—'}</b>`}</span>`; }).join('')}</span>
       ${rem.map((r) => `<span class="menu-rem">${ui.icon('clock')}${U.esc(r.text)} <small>· ${U.esc(U.relDay(r.date).toLowerCase())} ${r.slot === 'diner' ? 'soir' : 'midi'}</small></span>`).join('')}</section>`;

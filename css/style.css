@@ -2372,3 +2372,12 @@ button.cyc-cell { padding: 0; min-width: 0; width: 100%; color: inherit; backgro
 .fin-links { display: flex; flex-wrap: wrap; gap: .8rem; } .fin-link { display: inline-flex; align-items: center; gap: .2rem; }
 .person-extra { align-items: center; margin: .6rem 0; }
 [data-theme="sombre"] .wish-tray { background: #2B2233; } [data-theme="sombre"] .wish-tray summary { color: #E7D9EB; }
+
+/* v3.23 — horaires de travail partagés ; mois du salon */
+.wh { display: flex; align-items: flex-start; gap: .35rem; margin: .1rem 0 .35rem; padding: .3rem .5rem; border-radius: 9px; background: #F7E7C4; color: #5C4315; font-size: .78rem; line-height: 1.3; }
+.wh .ic { flex: none; width: 14px; height: 14px; margin-top: .1rem; } .wh.is-none { background: none; padding: 0 .1rem; color: #7E6A8C; }
+.month-num + .wh { padding: .1rem .35rem; font-size: .7rem; }
+.wh-hint:empty { display: none; } .wh-hint .hint-box { margin: 0; }
+.biz-nav { display: flex; align-items: center; gap: .5rem; } .biz-nav .icon-btn { background: var(--accent-soft); color: var(--aubergine); } .biz-nav .icon-btn:hover { background: var(--lavande); } .biz-nav .icon-btn .ic { margin: 0; }
+.biz-nav .biz-month { min-width: 9.5rem; text-align: center; } .biz-nav .is-off { opacity: .35; pointer-events: none; }
+[data-theme="sombre"] .biz-nav .icon-btn { color: var(--lilas); } [data-theme="sombre"] .wh { background: #4A3B1E; color: #F7E7C4; } [data-theme="sombre"] .wh.is-none { background: none; color: #C2A8D4; }

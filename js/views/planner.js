@@ -26,6 +26,7 @@
       <header class="pl-dh"><span class="pl-dn">${DAYN[U.weekday(d)]}</span><b class="pl-dd">${+d.slice(8)}</b>${QG.schoolHol ? QG.schoolHol.badge(d) : ''}
         ${ph ? `<span class="pl-ph tone-${ph.tone}" title="${U.esc(ph.label)} · jour ${ph.day}">${U.esc(ph.short)}</span>` : ''}
         <button type="button" class="pl-plus" data-action="pl-add" data-day="${d}" aria-label="Ajouter le ${U.esc(U.fmtLong(d))}">${ui.icon('plus')}</button></header>
+      ${QG.workHours.line(d, who)}
       <ul class="pl-items">
         ${evs.map((e) => `<li class="pl-ev ${e.salon ? 'is-salon' : ''}" ${movable(e) ? `draggable="true" data-drag="e:${e.id}"` : ''}>
           <button type="button" data-action="event-edit" data-id="${e.id}" data-date="${d}">${e.allDay ? '' : `<small>${U.esc(e.start || '')}</small>`}<span>${U.esc(String(e.title || '').replace(/ \(exemple\)$/, ''))}</span></button></li>`).join('')}

@@ -504,6 +504,13 @@ async function step(name, fn) {
     assert.ok(await page.evaluate(() => QG.store.state.famWishes.items.find((i) => i.text === 'Roman A').done === false));
   });
 
+  await step('salon : passer d’un mois à l’autre autour du nom du mois', async () => {
+    await page.goto(URL + '#/freya?onglet=salon'); const now = await page.locator('.biz-month').textContent();
+    await page.locator('.biz-nav [aria-label="Mois précédent"]').click(); await page.waitForFunction((t) => document.querySelector('.biz-month').textContent !== t, now);
+    await page.locator('.biz-nav [aria-label="Mois suivant"]').click(); await page.waitForFunction((t) => document.querySelector('.biz-month').textContent === t, now);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'salon.png') });
+  });
+
   await step('chantiers absents des objectifs ; leurs étapes et achats absents du ménage', async () => {
     await page.goto(URL + '#/objectifs'); await page.locator('.page-head, h1').first().waitFor();
     assert.strictEqual(await page.locator('.project-card', { hasText: 'Repeindre le couloir' }).count(), 0);
