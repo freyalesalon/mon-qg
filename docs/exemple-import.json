@@ -1,0 +1,13 @@
+{
+  "projects": [
+    { "nom": "Préparer les fêtes de fin d'année", "domaine": "Famille", "objectif": "Fêtes sereines, sans course de dernière minute", "echeance": "2026-12-24", "prochaineAction": "Lister les cadeaux restants", "etapes": ["Liste des cadeaux", "Menu du réveillon", "Courses"] }
+  ],
+  "tasks": [
+    { "titre": "Lister les cadeaux restants", "domaine": "Famille", "projet": "Préparer les fêtes de fin d'année", "priorite": "haute", "echeance": "2026-12-18", "taille": "rapide", "energie": "faible" },
+    { "titre": "Commander les cadeaux en ligne", "domaine": "Famille", "projet": "Préparer les fêtes de fin d'année", "echeance": "2026-12-19", "taille": "moyenne", "sousTaches": ["Comparer les prix", "Vérifier les délais de livraison"] },
+    { "titre": "Réfléchir à une offre carte cadeau pour le salon" }
+  ],
+  "events": [
+    { "titre": "Réveillon chez mamie", "date": "2026-12-24", "debut": "19:00", "fin": "23:30", "domaine": "Famille", "participants": ["Moi", "Alex"] }
+  ]
+}

@@ -1,0 +1,8 @@
+Polices utilisées par Mon QG (toutes gratuites, licence SIL Open Font License 1.1) :
+- Playfair Display (Claus Eggers Sørensen)
+- Jost (indestructible type*)
+- Pinyon Script (Nicole Fally)
+- Bodoni Moda (Owen Earl / indestructible type*)
+- DM Serif Display (Colophon Foundry)
+- Cormorant Garamond (Christian Thalmann)
+Fichiers obtenus via Fontsource (npm @fontsource/*). Texte de la licence : https://openfontlicense.org

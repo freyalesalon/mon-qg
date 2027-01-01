@@ -1,0 +1,12 @@
+MON QG — phase 1
+================
+
+Pour ouvrir l'application : double-clique sur « index.html ».
+
+Guide d'utilisation : docs/guide.html
+Échanger avec ChatGPT / Claude : docs/format-import.html
+Analyse du cahier des charges et plan : docs/ANALYSE-ET-PLAN.md
+Notes techniques : docs/TECHNIQUE.md
+
+Tes données restent dans ton navigateur (rien n'est envoyé sur Internet).
+Exporte une sauvegarde chaque semaine : Réglages > Sauvegarde.

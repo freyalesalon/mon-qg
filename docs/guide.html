@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide d'utilisation · Mon QG</title>
+<style>
+  body { margin: 0; background: #F8F3F8; color: #261D30; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 500; color: #261D30; }
+  h1 { font-size: 2.3rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.55rem; margin: 2.75rem 0 .75rem; }
+  h3 { font-size: 1.05rem; margin: 1.5rem 0 .4rem; color: #50365E; }
+  .eyebrow { color: #89669E; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; margin: 0; }
+  .card { background: #fff; border-radius: 20px; padding: 1.25rem 1.5rem; box-shadow: 0 8px 28px rgba(80,54,94,.07); margin: 1rem 0; }
+  .tip { background: #F5EEF7; border-radius: 14px; padding: .9rem 1.1rem; margin: 1rem 0; }
+  .warn { background: #F7EEDD; color: #5E4116; border-radius: 14px; padding: .9rem 1.1rem; margin: 1rem 0; }
+  kbd { background: #fff; border-radius: 6px; padding: .05rem .45rem; box-shadow: inset 0 0 0 1px #DCCBE3; font-size: .9em; }
+  a { color: #50365E; }
+  li { margin: .3rem 0; }
+  nav ol { columns: 2; }
+  @media (max-width: 600px) { nav ol { columns: 1; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Mon QG · phase 1</p>
+  <h1>Guide d'utilisation</h1>
+  <p>Ce guide ne suppose aucune connaissance technique.</p>
+
+  <nav class="card" aria-label="Sommaire"><ol>
+    <li><a href="#ouvrir">Ouvrir l'application</a></li>
+    <li><a href="#journee">Ta journée type</a></li>
+    <li><a href="#aujourdhui">L'écran Aujourd'hui</a></li>
+    <li><a href="#taches">Les tâches</a></li>
+    <li><a href="#agenda">L'agenda</a></li>
+    <li><a href="#objectifs">Les objectifs</a></li>
+    <li><a href="#bienetre">Bien-être : humeur et cycle</a></li>
+    <li><a href="#reglages">Les réglages importants</a></li>
+    <li><a href="#sauvegarde">Sauvegarder (important !)</a></li>
+    <li><a href="#demarrer">Passer à tes vraies données</a></li>
+    <li><a href="#maj">Mettre à jour l'application</a></li>
+    <li><a href="#probleme">En cas de problème</a></li>
+  </ol></nav>
+
+  <h2 id="ouvrir">1. Ouvrir l'application</h2>
+  <ol>
+    <li>Range le dossier <strong>mon-qg</strong> à un endroit stable, par exemple dans <em>Documents</em>. Ne le déplace plus ensuite.</li>
+    <li>Double-clique sur <strong>index.html</strong> : l'application s'ouvre dans ton navigateur.</li>
+    <li>Ajoute la page à tes favoris (<kbd>⌘</kbd> + <kbd>D</kbd> sur Mac) pour la rouvrir en un clic.</li>
+  </ol>
+  <div class="tip"><strong>Utilise toujours le même navigateur</strong> (Safari <em>ou</em> Chrome). Les données sont rangées dans le navigateur : celles de Safari ne sont pas visibles dans Chrome, et inversement.</div>
+  <p>Aucune connexion Internet n'est nécessaire. Rien n'est envoyé nulle part.</p>
+
+  <h2 id="journee">2. Une journée type, en 3 minutes</h2>
+  <ol>
+    <li><strong>Le matin</strong> : ouvre <em>Aujourd'hui</em>. Regarde tes 3 priorités et le programme proposé. Si une suggestion ne te convient pas, retire-la (✕) ou reporte-la (→).</li>
+    <li><strong>Pour démarrer</strong> : fais la « petite tâche facile » proposée. Cocher une première chose aide à lancer la suite.</li>
+    <li><strong>Une idée te traverse l'esprit ?</strong> Clique sur le gros bouton <strong>+</strong> (ou appuie sur <kbd>N</kbd>), tape une phrase, puis <kbd>Entrée</kbd>. Elle se range en haut de <em>Mes tâches</em>, dans « À classer ». Tu lui donneras un domaine et une date plus tard.</li>
+    <li><strong>Un imprévu ?</strong> Bouton <em>Un imprévu</em> : choisis sa durée. Le temps est bloqué et le reste de la journée est réorganisé. Les rendez-vous ne bougent pas.</li>
+    <li><strong>Une fois par semaine</strong> : passe sur « À classer » (domaine, date, ou suppression) et <a href="#sauvegarde">exporte une sauvegarde</a>.</li>
+  </ol>
+
+  <h2 id="aujourdhui">3. L'écran Aujourd'hui</h2>
+  <h3>L'accueil en un coup d'œil</h3>
+  <p>En haut, ta photo (bouton appareil photo, en haut à droite du bandeau) avec trois chiffres : ta liste du jour, tes rendez-vous et ce que tu as encaissé ce mois-ci. Les icônes en haut à gauche règlent ta semaine : normale, chargée ou vacances. Dessous, un rond par espace, comme des stories : la pastille orange signale ce qui t'attend, le cercle coloré montre ce que tu as bouclé dans la semaine. Ensuite : l'anneau du jour, tes 3 priorités, ta journée sur une ligne du temps avec les tâches à caser, l'encaissé, les réseaux, les routines (un rond à toucher quand c'est fait), les repas, ce qui arrive et ton humeur. Touche n'importe quel élément pour voir le détail.</p>
+
+  <h3>La jauge du jour et le bilan de la semaine</h3>
+  <p>En haut de l'accueil, quatre tuiles : ton bonjour, l'anneau du jour (tuile prune), ta semaine en barres et ce que tu as encaissé ce mois-ci au salon. Si rien ne bouge quand tu coches, va dans <em>Réglages › Animations</em> et choisis « Toujours ».</p>
+  <p>L'anneau montre où tu en es de ta liste du jour (tes 3 priorités, ton programme et tes routines du jour), par exemple « 2/6 ». Il avance à chaque tâche cochée. À côté : ce que tu as fait aujourd'hui et cette semaine.</p>
+  <p><strong>Ma semaine en bref</strong> résume ta semaine : choses bouclées, encaissé au salon, posts publiés, poids moyen, tes jours et tes humeurs, la répartition par domaine et ce qui comptait. Les flèches permettent de revoir les semaines passées. Du vendredi au lundi, une carte « Ta semaine » apparaît aussi sur l'accueil (sans le poids). C'est un constat, pas une note : aucun score, aucune série.</p>
+
+  <h3>Ma semaine : Normale, Chargée ou Vacances</h3>
+  <p>Sous le bonjour, trois gros boutons règlent la semaine en cours :</p>
+  <ul>
+    <li><strong>Normale</strong> : le programme habituel.</li>
+    <li><strong>Chargée</strong> : le programme propose moitié moins de tâches (au plus 3 par jour). Tes rendez-vous et tes priorités étoilées ne changent pas.</li>
+    <li><strong>Vacances</strong> : rien n'est proposé d'office. Seules les tâches que tu as étoilées ou prévues toi-même pour ce jour-là apparaissent. Pas de priorités suggérées, mais tes routines continuent.</li>
+  </ul>
+  <p>« Prévoir mes prochaines semaines » te laisse régler à l'avance les 8 semaines suivantes, par exemple pour tes vacances. Chaque semaine redevient « Normale » si tu ne la touches pas.</p>
+  <h3>Mes 3 priorités</h3>
+  <p>D'abord les tâches marquées de l'étoile pour aujourd'hui, puis, s'il reste de la place : ce qui est en retard, ce dont l'échéance tombe dans les 2 jours, ce qui est prévu aujourd'hui, et les tâches en <strong>priorité haute sans date</strong> (ex. aller chercher un colis). Une tâche prévue un autre jour n'y apparaît pas.</p>
+  <p>Touche l'<strong>étoile ☆</strong> d'une tâche pour en faire une priorité du jour (3 au maximum). S'il en manque, l'application en suggère selon les échéances et les priorités. Ces suggestions portent la mention « Suggestion automatique ».</p>
+  <h3>Programme proposé</h3>
+  <p>« Mon programme » est <strong>une simple liste pour la journée</strong>, dans un ordre conseillé : pas d'heure, pas de moment, rien ne se grise quand le matin est passé. Tu fais les tâches quand tu veux. Tes rendez-vous sont dans la carte « Rendez-vous fixes ». Sous chaque tâche, une ligne grise explique <strong>pourquoi</strong> elle est là. Sur chaque tâche :</p>
+  <ul>
+    <li><strong>◯</strong> : la marquer comme faite ;</li>
+    <li><strong>→</strong> : la reporter (demain, lundi prochain, une date au choix, ou « plus tard ») ;</li>
+    <li><strong>✕</strong> : la retirer du programme d'aujourd'hui. La tâche, elle, est conservée.</li>
+  </ul>
+  <p><strong>Rendez-vous terminé</strong> : touche la bulle à gauche du rendez-vous. Pour Freya, tu peux noter le tarif, le mode de règlement et une note. Le rendez-vous se grise seulement à ce moment-là, jamais tout seul. Re-touche la bulle pour corriger ou choisir « Pas encore fait ».</p>
+  <p><strong>Mes 3 priorités</strong> : les suggestions automatiques ne retiennent que ce qui presse vraiment (en retard, échéance sous 2 jours, ou prévu aujourd'hui). Une tâche prévue la semaine prochaine n'y apparaît pas.</p>
+  <p>Le programme ne remplit volontairement que <strong>70 % de ton temps libre</strong>. Le reste te sert de marge. Si des tâches importantes n'ont pas trouvé de place, elles sont listées en bas avec la raison. Elles ne sont <strong>pas</strong> empilées automatiquement sur demain.</p>
+  <p>Quand tes tâches changent, un bandeau propose de <strong>Recalculer</strong>. Le recalcul garde ce qui est fait, déplacé à la main ou déjà passé.</p>
+  <p>Une tâche <strong>grosse</strong> qui ne tient dans aucun moment libre de la journée n'est pas proposée : elle apparaît en bas avec le conseil de la découper en étapes. Elle ne bloque plus le reste de la journée.</p>
+
+  <h2 id="taches">4. Les tâches</h2>
+  <p>Seul le <strong>titre</strong> est obligatoire. En la notant (bouton + ou en haut de <em>Mes tâches</em>), tu peux toucher directement une pastille de <strong>domaine</strong> et de <strong>taille</strong> ; un 2e clic sur une pastille la retire. Tu peux aussi choisir <strong>quand</strong> (aujourd'hui, demain, samedi ou une autre date), la mettre <strong>dans tes 3 priorités</strong> (étoile) ou la marquer <strong>importante</strong> : plus besoin d'y revenir. Tout le reste se règle en cliquant sur le titre de la tâche :</p>
+  <ul>
+    <li><strong>Domaine</strong> (Freya Salon, Maison…), <strong>projet</strong>, <strong>responsable</strong> (toi ou ton conjoint) ;</li>
+    <li><strong>Échéance</strong> = date limite ; <strong>date planifiée</strong> = le jour où tu comptes la faire ;</li>
+    <li><strong>Taille, au feeling</strong> : <em>Rapide</em> (quelques minutes), <em>Moyenne</em> (environ une heure) ou <em>Grosse</em> (une demi-journée : à découper). C'est facultatif ; sans taille, le programme compte 30 min. La correspondance en minutes se règle dans <em>Réglages</em> ;</li>
+    <li><strong>Durée précise</strong> : seulement pour ce qui est vraiment minuté (sport, cliente…) ;</li>
+    <li><strong>Énergie</strong> : les tâches « forte » sont placées le matin ;</li>
+    <li><strong>Sous-tâches</strong> : découpe les grosses tâches. C'est le meilleur remède à la procrastination ;</li>
+    <li><strong>Récurrence</strong> : quand tu termines la tâche, la suivante est créée toute seule à la bonne date ;</li>
+    <li><strong>Dépendances</strong> : « attend la fin de… ». Une tâche bloquée n'est jamais proposée dans le programme.</li>
+  </ul>
+  <p>L'écran <em>Mes tâches</em> regroupe les tâches par « En retard », « Aujourd'hui », « Les 7 prochains jours », « Plus tard » et « Sans date ». Tu peux les filtrer par domaine, personne ou projet, et faire une recherche. Après une suppression ou une tâche terminée, un bouton <strong>Annuler</strong> apparaît quelques secondes.</p>
+
+  <h2 id="taches-tableau">4 ter. La page Mes tâches en colonnes</h2>
+  <ul>
+    <li><strong>Noter</strong> : écris dans « Qu’as-tu en tête ? ». Les bulles en dessous sont facultatives : le domaine, le jour (Auj., Dem., Sam. ou le calendrier), la taille (1 à 3 points), l’étoile pour tes 3 priorités et le drapeau pour « importante ».</li>
+    <li><strong>Les 4 colonnes</strong> : À classer, Aujourd’hui (retards compris), Cette semaine, Plus tard. Sur téléphone, ce sont des onglets.</li>
+    <li><strong>Classer d’un geste</strong> : dans « À classer », touche une petite bulle de domaine sur la carte. Les trois points ouvrent la fiche complète.</li>
+    <li><strong>Sur chaque carte</strong> : la bande de couleur indique le domaine. Tu y trouves aussi la date (en orange si l’échéance est dépassée), la taille en points, la flèche circulaire pour ce qui revient, l’initiale de la personne qui s’en occupe et une barre pour les sous-tâches.</li>
+    <li><strong>La vue liste</strong> (icône à côté des colonnes) affiche le détail écrit, comme avant.</li>
+  </ul>
+  <p>La police des titres se change dans Réglages › Apparence.</p>
+
+  <h2 id="salon-en-ligne">4 bis. Le bloc Salon : tes rendez-vous en ligne</h2>
+  <p>Sur l'accueil, le bloc « Salon » affiche les rendez-vous de ta prise de rendez-vous en ligne pour aujourd'hui et les 7 jours suivants : l'heure, la cliente, la prestation, et les créneaux bloqués (vacances, fermeture). Il se recharge à chaque ouverture de Mon QG. La flèche en haut à droite le recharge à la demande.</p>
+  <ol>
+    <li>Va dans <strong>Réglages › Agenda du salon</strong>.</li>
+    <li>Colle ton lien iCal privé et clique sur « Enregistrer et lire ».</li>
+  </ol>
+  <p><strong>Ce lien est privé.</strong> Il reste uniquement dans ce navigateur : il n'est pas dans les sauvegardes exportées. Ne le colle pas dans un message ou un document partagé. Les numéros de téléphone des clientes ne sont pas conservés.</p>
+  <p>Si le bloc indique « lien non lu », le serveur de ton agenda n'autorise pas encore la lecture depuis Mon QG. Les solutions sont expliquées dans Réglages › Agenda du salon. En attendant, tu peux importer le fichier .ics à la main.</p>
+
+  <h2 id="agenda">5. L'agenda</h2>
+  <p>Trois vues : <strong>Jour</strong> (grille horaire, avec les tâches proposées du jour à droite), <strong>Semaine</strong> et <strong>Mois</strong>. Clique sur un jour pour l'ouvrir, et sur un rendez-vous pour le modifier.</p>
+  <ul>
+    <li>Coche <strong>qui est concerné</strong> : le programme de chacun tient compte de ses propres rendez-vous.</li>
+    <li><strong>Répétition</strong> : chaque semaine (choix des jours), chaque mois ou chaque année (anniversaires…).</li>
+    <li>Pour un rendez-vous répétitif, tu peux supprimer <strong>une seule date</strong> ou toute la série.</li>
+    <li>Les flèches <strong>‹ ›</strong> à côté de « Aujourd'hui » passent au jour, à la semaine ou au mois précédent / suivant. Le calendrier du cycle, dans Bien-être, a les mêmes flèches.</li>
+    <li>Les <strong>heures se choisissent dans une liste de 30 en 30 minutes</strong>. Pour un rendez-vous pro, la fin se cale toute seule <strong>1 h 30</strong> après le début (tu peux la changer ; ta correction est gardée). Le nom de la cliente est repris du titre (« Inès remplissage » → Inès).</li>
+    <li>Si deux rendez-vous se chevauchent, l'application te prévient avant d'enregistrer et signale le conflit.</li>
+  </ul>
+  <p>Pour l'instant, l'agenda se remplit à la main. La connexion à Google Agenda (et à Acuity, via Google) est prévue en phase 4.</p>
+
+  <h2 id="objectifs">6. Les objectifs</h2>
+  <p>Un objectif, c'est <strong>un but + une liste d'étapes</strong>. Exemple : « Finir la salle de bain », avant le 30 avril, avec les étapes « Choisir le carrelage », « Acheter le matériel », « Poser le carrelage ».</p>
+  <ul>
+    <li><strong>Ajouter une étape</strong> : tape-la directement sur la carte, puis <kbd>Entrée</kbd>. Pas besoin d'ouvrir de fenêtre.</li>
+    <li><strong>La prochaine étape</strong> est surlignée : c'est la première qui n'est pas faite. Rien à remplir.</li>
+    <li><strong>Icône calendrier</strong> : choisir le jour où tu fais l'étape (et qui s'en occupe, toi ou ton conjoint). Elle apparaît alors dans le programme de ce jour-là.</li>
+    <li><strong>Cocher</strong> une étape la marque comme faite. L'avancement se calcule tout seul.</li>
+    <li>Les étapes sont de vraies tâches : tu les retrouves aussi dans <em>Mes tâches</em>. Rien n'est saisi deux fois.</li>
+    <li>L'icône soleil choisit les objectifs affichés sur l'accueil.</li>
+  </ul>
+  <p>Ce qui se mesure en chiffres (chiffre d'affaires, poids, nombre de stagiaires) aura son propre suivi dans Freya et Bien-être (phase 2). Les objectifs servent surtout aux projets qui ont une ligne d'arrivée.</p>
+
+  <h2 id="freya">6 ter. Freya Salon : tes chiffres du mois</h2>
+  <p>L'espace <em>Freya</em> a trois onglets : <strong>Le salon</strong> (chiffres et tâches du salon), <strong>La formation</strong> et <strong>Les réseaux</strong> (calendrier éditorial, voir plus bas).</p>
+  <p>Tout part de tes rendez-vous. Ouvre le rendez-vous (clic sur son titre), coche <strong>Rendez-vous pro</strong> : il est rangé dans Freya Salon et la zone d'encaissement apparaît juste en dessous. Note la cliente et le <strong>montant</strong> avec son mode de règlement ; si elle paie en deux fois (moitié espèces, moitié CB), clique sur « 2e règlement ». Un seul bouton <strong>Enregistrer</strong>. La bulle ronde à gauche du rendez-vous ouvre la même saisie. L'espace <em>Freya</em> calcule alors tout seul :</p>
+  <ul>
+    <li>l'<strong>encaissé du mois en CB</strong> et <strong>en espèces</strong>, en grand, puis le total et l'avancement vers ton objectif (réglable avec l'icône réglages) ;</li>
+    <li>le nombre de <strong>rendez-vous payants</strong>, le <strong>panier moyen</strong>, les <strong>clientes actives</strong> (venues sur les 3 derniers mois) ;</li>
+    <li>la somme <strong>à mettre de côté</strong> pour les cotisations, selon le pourcentage que tu indiques (vérifie-le sur ton espace URSSAF) ;</li>
+    <li>la comparaison avec le mois précédent <em>à la même date</em>, et un graphique des 6 derniers mois.</li>
+  </ul>
+  <p>Les rendez-vous « Pas encore réglé » sont listés à part, avec un bouton <strong>Réglé</strong> : il ouvre une petite fenêtre où tu peux corriger le montant, choisir CB ou espèces, ou ajouter un 2e règlement. Les ventes de produits ou cartes cadeaux s'ajoutent dans « Autres encaissements ». Un domaine compte comme professionnel s'il est coché « Pro » dans <em>Réglages › Domaines</em>.</p>
+
+  <h2 id="reseaux">6 ter bis. Freya › Les réseaux : le calendrier éditorial</h2>
+  <ul>
+    <li><strong>3 semaines glissantes</strong> : semaines 1 et 2 à finaliser et valider, semaine 3 en préparation. Chaque semaine a un créneau par jour de publication : par défaut mercredi (expertise ou formation) et vendredi (salon et clientèle locale). Le bouton <strong>Rythme</strong> permet d'ajouter ou de retirer des jours et de changer les thèmes. Un post publié un autre jour apparaît dans « Hors rythme ».</li>
+    <li><strong>Une publication</strong> : clique sur « Ajouter une publication » dans un créneau. Date et sujet suffisent ; le reste (format, script, plans à filmer, matériel, montage, légende, couverture, étape de préparation) se remplit quand tu veux.</li>
+    <li><strong>Tâches de préparation</strong> : coche « Mettre les tâches de préparation dans mon programme » et Mon QG crée « Tourner », « Monter » et « Légende et couverture », à finir avant J-7, jamais le lundi. Tes plans à filmer deviennent des cases à cocher dans la tâche « Tourner ». Un carrousel n’a pas de tournage.</li>
+    <li><strong>Validation</strong> : uniquement par toi, avec « Je valide ». Rien n'est validé à ta place, même par un import, et Mon QG ne publie jamais rien.</li>
+    <li><strong>Contrôle du jeudi</strong> : en haut de l'onglet, et sur l'accueil le jeudi. Il liste ce qui reste à valider (en rouge si la limite J-7 est passée), les créneaux vides et les semaines à plus de 2 carrousels. Le jour d'une publication, l'accueil te la rappelle.</li>
+    <li><strong>Banque d'idées</strong> (sous les 3 semaines) : note une idée de post dès qu'elle te vient, sans date, en choisissant son thème d'un clic. Pour la programmer, touche « Placer » : les prochains créneaux libres s'affichent en gros boutons, ceux du même thème en premier, ou tu choisis une autre date. Depuis un créneau vide, « Piocher une idée » fait l'inverse. Une idée n'a pas de tâches de préparation tant qu'elle n'a pas de date.</li>
+    <li><strong>Ce qui a bien marché</strong> : sous la banque d'idées, tes publications des 2 derniers mois. Quand un post a bien marché (vues, messages, réservations), touche « Ça a bien marché ? ». Il passe en haut, et « En refaire une variante » crée une nouvelle idée avec le même format et le même script, à retravailler. La consigne pour ton IA cite aussi ces posts, pour qu'elle s'en inspire.</li>
+    <li><strong>Avec ChatGPT ou Claude</strong> : bouton « Consigne pour mon IA » puis « Copier la consigne » ; colle-la dans ton projet ChatGPT ou Claude. Pour ramener ses propositions : « Coller une réponse de ChatGPT / Claude », puis aperçu et confirmation.</li>
+  </ul>
+
+  <h2 id="pesee">6 quater. Pesée et routines de ménage</h2>
+  <p><strong>Pesée</strong> : un champ sur l'accueil (désactivable) ou dans <em>Bien-être</em>. La courbe montre tes pesées (points gris) et la <strong>moyenne sur 7 jours</strong> (ligne violette), plus fiable que la pesée du jour. L'objectif est facultatif. Pas de série, pas de reproche : un jour sans pesée ne compte pour rien.</p>
+  <p><strong>Mon journal des repas</strong> (<em>Bien-être</em>, ou le lien sur l'accueil) : écris ce que tu manges, repas par repas, une ligne par aliment, avec la quantité quand tu peux. C'est enregistré tout seul ; les flèches et la bande des 7 jours permettent de compléter un jour passé. Pour les calories : « Ce jour » ou « Les 7 derniers jours » prépare ton journal avec une consigne, à copier puis coller dans ChatGPT ou Claude. L'IA estime les calories et propose des ajustements simples. Ce sont des estimations, pas un avis médical.</p>
+  <p><strong>Routines de ménage</strong> (espace <em>Maison</em>) : choisis une tâche, un rythme (chaque jour, tous les 2 ou 3 jours, chaque semaine…), un ou plusieurs jours (ex. mercredi, samedi et dimanche), qui s'en occupe (toi, ton conjoint ou un enfant) et, si tu veux, <strong>en alternance avec</strong> quelqu'un : la personne change à chaque fois que la routine est cochée. Les routines des enfants apparaissent aussi sur ton accueil. Pour le reste : un jour et qui s'en occupe. Elle apparaît dans « Routines du jour » le jour venu et se reprogramme toute seule quand tu la coches.</p>
+
+  <h2 id="bienetre">6 bis. Bien-être : humeur et cycle</h2>
+  <h3>Comment s'est passée ta journée ?</h3>
+  <p>Sur l'accueil, les smileys apparaissent en haut à partir de 17 h : un clic suffit. Si tu as oublié, ils te demandent le lendemain « Et hier, c'était comment ? ».</p>
+  <p>Un clic sur l'un des 5 smileys suffit, de « Très difficile » à « Très bonne ». Tu peux ajouter un mot si tu veux. À partir de 17 h, l'accueil te pose la question pour la journée. Si tu as oublié, il te la pose le lendemain pour la veille. « Passer » la fait disparaître, sans conséquence. Dans Bien-être, la grille des 4 dernières semaines permet de noter ou corriger n'importe quel jour. Recliquer sur le même smiley l'efface. Il n'y a ni série à tenir, ni score, ni moyenne.</p>
+  <h3>Mon cycle</h3>
+  <ul>
+    <li><strong>Mes règles ont commencé</strong> le jour J, puis <strong>Mes règles sont terminées</strong> à la fin. Deux clics par mois.</li>
+    <li>Ajoute tes dates passées (« Ajouter des règles passées ») : l'estimation apparaît dès 2 débuts de règles notés.</li>
+    <li>L'estimation = ton dernier début de règles + la moyenne de tes 6 derniers cycles. Un écart très inhabituel (oubli de saisie, par exemple) est ignoré dans le calcul.</li>
+    <li>Un rappel discret s'affiche sur l'accueil quand tes règles sont en cours ou prévues dans les 3 jours. Tu peux le désactiver.</li>
+  </ul>
+  <div class="warn">C'est une estimation indicative, pas un avis médical ni une méthode de contraception. Ces données de santé restent dans ce navigateur : n'importe qui utilisant ton ordinateur pourrait les voir, et elles figurent dans les sauvegardes exportées.</div>
+
+  <h2 id="chantiers">6 bis. Maison › Chantiers (travaux)</h2>
+  <ul>
+    <li><strong>Un chantier</strong> = un nom, une pièce, un responsable (ton conjoint par défaut), un budget prévu, ses étapes et son matériel. Les chantiers sont rangés par pièce : c’est la liste complète des travaux qui restent.</li>
+    <li><strong>Matériel</strong> : nom, quantité, prix. Coche ce qui est acheté : le « dépensé » se calcule tout seul (plus les « autres dépenses » : artisan, location…).</li>
+    <li><strong>Sessions du week-end</strong> : « Régler les sessions » → rythme (chaque week-end, 1 sur 2…), samedi et/ou dimanche, horaires, qui. Elles apparaissent dans l’agenda et bloquent ce temps dans le programme du jour.</li>
+    <li><strong>Week-ends libres</strong> : touche un week-end dans la frise pour le garder libre (ou « Garder ce week-end libre »).</li>
+    <li><strong>Avant chaque session</strong> : ajoute des étapes à la session ; le matériel pas encore acheté de ces chantiers s’affiche dans « À acheter avant ». « Ajouter les achats à mes tâches » crée une tâche 2 jours avant.</li>
+  </ul>
+
+  <h2 id="cuisine">6 ter. Cuisine et Finances</h2>
+  <p><strong>Menus</strong> : touche un repas (midi ou soir) pour choisir une recette et pour combien de personnes, des <em>restes</em> d’un repas précédent, ou un repas libre (« restaurant »). Astuce : cuisine pour 6 au lieu de 4, puis mets « Restes » le lendemain midi.</p>
+  <p><strong>Courses</strong> : la liste se remplit toute seule avec les ingrédients des menus de la semaine, regroupés. « J’en ai » retire un article (il reste visible en bas, « Remettre » pour le reprendre). Ajoute la lessive ou le pain à la main. Au magasin, coche sur ton téléphone.</p>
+  <p><strong>Recettes</strong> : une ligne par ingrédient (« 200 g de farine », « 2 oignons »). Les − et + changent le nombre de personnes. Note ce que tu changerais la prochaine fois. Le champ « À anticiper » crée un rappel la veille sur l’accueil.</p>
+  <p><strong>Finances</strong> : recopie les chiffres clés de ton Google Sheets (reste disponible, épargne, courses), la date de mise à jour s’affiche toute seule. Note tes factures à venir et coche-les une fois payées. Le bouton ouvre ton Google Sheets (il reste privé). Les chiffres de Freya sont dans une carte à part.</p>
+
+  <h2 id="reglages">7. Les réglages importants</h2>
+  <ul>
+    <li><strong>Disponibilités</strong> : pour chaque jour et chaque personne, la plage où des tâches peuvent être placées. Décoche le samedi et le dimanche pour préserver tes week-ends.</li>
+    <li><strong>Planification</strong> : taux de remplissage (70 %), nombre maximum de tâches par jour, marge autour des rendez-vous, pauses.</li>
+    <li><strong>Domaines</strong> : renomme-les, change leur couleur, ajoute-en.</li>
+    <li><strong>Apparence</strong> : thème clair (par défaut) ou sombre.</li>
+  </ul>
+
+  <h2 id="sauvegarde">8. Sauvegarder (vraiment important)</h2>
+  <div class="warn">Tes données vivent <strong>dans le navigateur</strong>. Si tu effaces l'historique et les « données de site », si tu changes d'ordinateur ou si le disque tombe en panne, elles disparaissent. Seule une sauvegarde exportée te protège.</div>
+  <ol>
+    <li>Va dans <strong>Réglages › Sauvegarde</strong>, puis clique sur <strong>Exporter une sauvegarde</strong>.</li>
+    <li>Un fichier <code>mon-qg-sauvegarde-AAAA-MM-JJ….json</code> est téléchargé. Range-le dans <strong>iCloud Drive</strong> ou <strong>Google Drive</strong>.</li>
+    <li>Fais-le une fois par semaine. L'accueil te le rappelle après 7 jours sans export.</li>
+  </ol>
+  <p><strong>Pour restaurer</strong> : Réglages › <em>Restaurer ou importer un fichier…</em>, puis choisis le fichier. Un aperçu s'affiche et tu peux, au choix :</p>
+  <ul>
+    <li><em>ajouter les éléments cochés</em> : rien de ce qui existe n'est modifié ;</li>
+    <li><em>remplacer toutes mes données</em> : à utiliser sur un nouvel ordinateur.</li>
+  </ul>
+  <p>Avant chaque opération risquée, l'application garde aussi d'elle-même une <strong>copie de sécurité interne</strong> (les 5 dernières). Tu peux y revenir depuis Réglages.</p>
+
+  <h2 id="demarrer">9. Passer à tes vraies données</h2>
+  <ol>
+    <li>Teste tranquillement avec les exemples (étiquette « Exemple »).</li>
+    <li>Quand tu es prête : Réglages › <strong>Données fictives</strong>, puis <strong>Supprimer toutes les données fictives</strong>. Ce que tu as créé toi-même n'est jamais touché.</li>
+    <li>Si tu modifies et enregistres un exemple, il devient une vraie donnée et ne sera pas supprimé.</li>
+    <li>Pour aller vite, tu peux faire préparer tes tâches et tes projets par ChatGPT ou Claude : voir <a href="format-import.html">Échanger avec une IA</a>.</li>
+  </ol>
+
+  <h2 id="maj">10. Mettre à jour l'application</h2>
+  <p>Quand je te fournis une nouvelle version :</p>
+  <ol>
+    <li><strong>Exporte une sauvegarde</strong> (par prudence).</li>
+    <li>Ferme l'onglet Mon QG.</li>
+    <li>Remplace le <strong>contenu</strong> du dossier <code>mon-qg</code> par les nouveaux fichiers, <strong>au même endroit</strong>.</li>
+    <li>Rouvre <code>index.html</code> : tes données sont toujours là. Elles ne sont pas dans les fichiers, et l'application les complète sans rien effacer.</li>
+  </ol>
+
+  <h2 id="probleme">11. En cas de problème</h2>
+  <ul>
+    <li><strong>« Mes données ont disparu »</strong> : vérifie que tu utilises le même navigateur et le même dossier qu'avant. Sinon, restaure ta dernière sauvegarde.</li>
+    <li><strong>Bandeau rouge « données illisibles »</strong> : rien n'a été effacé. Dans Réglages, télécharge la copie brute, puis restaure une sauvegarde ou une copie de sécurité. Garde la copie brute pour me la transmettre.</li>
+    <li><strong>Navigation privée</strong> : rien n'y est conservé. N'utilise pas ce mode pour Mon QG.</li>
+    <li><strong>Deux onglets ouverts</strong> : pas de souci, ils se mettent à jour l'un l'autre. Mieux vaut quand même n'en garder qu'un.</li>
+  </ul>
+</main>
+</body>
+</html>

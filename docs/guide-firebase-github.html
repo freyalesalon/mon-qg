@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Créer Firebase et GitHub · Mon QG</title>
+<style>
+  body { margin: 0; background: #F8F3F8; color: #261D30; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 500; }
+  h1 { font-size: 2.2rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.5rem; margin: 2.5rem 0 .75rem; }
+  .eyebrow { color: #89669E; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; margin: 0; }
+  pre { background: #fff; border-radius: 16px; padding: 1.1rem 1.25rem; overflow-x: auto; font-size: .86rem; line-height: 1.5; box-shadow: 0 8px 28px rgba(80,54,94,.07); white-space: pre-wrap; }
+  code { background: #EFE4F4; padding: .05em .35em; border-radius: 6px; font-size: .9em; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 16px; overflow: hidden; font-size: .92rem; }
+  th, td { text-align: left; padding: .55rem .8rem; border-top: 1px solid #EDE3F0; vertical-align: top; }
+  th { background: #F5EEF7; }
+  .tip { background: #F5EEF7; border-radius: 14px; padding: .9rem 1.1rem; margin: 1rem 0; }
+  button { font: inherit; font-weight: 600; background: #50365E; color: #fff; border: 0; border-radius: 999px; padding: .5rem 1rem; cursor: pointer; }
+  ol li { margin: .45rem 0; }
+</style>
+</head>
+<body><main>
+<p class="eyebrow">Mon QG · Phase 4</p>
+<h1>Créer Firebase et GitHub (une seule fois)</h1>
+<p>Deux comptes gratuits, sans carte bancaire. Compte 20 minutes. Les écrans de Google et GitHub changent parfois de nom : si un bouton ne correspond pas exactement, fais-moi une capture et je te guide.</p>
+
+<h2>A. Firebase (tes données et les connexions)</h2>
+<ol>
+  <li>Va sur <code>console.firebase.google.com</code> et connecte-toi avec ton compte Google.</li>
+  <li><strong>Créer un projet</strong> › nom : <code>mon-qg</code> (Google ajoute parfois des chiffres, c’est normal).</li>
+  <li>Google Analytics : <strong>désactive-le</strong> (inutile). Puis <em>Créer le projet</em>.</li>
+  <li>Menu de gauche › <strong>Authentication</strong> (parfois sous « Créer » ou « Build ») › <em>Commencer</em> › onglet <em>Méthode de connexion</em> › <strong>Adresse e-mail/Mot de passe</strong> › active le premier interrupteur seulement › <em>Enregistrer</em>.</li>
+  <li>Menu de gauche › <strong>Firestore Database</strong> › <em>Créer une base de données</em>.
+    <ul><li>Emplacement : <strong>europe-west9 (Paris)</strong>. Attention, ce choix est définitif.</li>
+    <li>Règles : <strong>mode production</strong> (tout est fermé ; je fournirai les règles d’accès).</li></ul></li>
+  <li>Roue dentée en haut à gauche › <strong>Paramètres du projet</strong> › en bas « Vos applications » › icône <strong>&lt;/&gt;</strong> (Web) › surnom : <code>Mon QG</code> › <em>ne coche pas</em> Firebase Hosting › <em>Enregistrer l’application</em>.</li>
+  <li>Google affiche un bloc <code>const firebaseConfig = { apiKey: …, authDomain: …, projectId: … }</code>. <strong>Copie ce bloc et envoie-le-moi.</strong> Il n’est pas secret : il est fait pour être dans le code d’une page web (la sécurité vient des règles et de ta connexion).</li>
+</ol>
+<p class="tip">Reste sur l’offre gratuite <strong>Spark</strong>. N’ajoute jamais de moyen de paiement, même si Google le propose : tant qu’il n’y en a pas, rien ne peut être facturé.</p>
+
+<h2>A bis. Coller les règles de sécurité (2 minutes)</h2>
+<ol>
+<li>Dans Firebase : menu de gauche › <strong>Firestore Database</strong> › onglet <strong>Règles</strong>.</li>
+<li>Efface tout le texte de l’éditeur et colle à la place le contenu du fichier <code>docs/regles-firestore.txt</code> (ci-dessous).</li>
+<li>Clique sur <strong>Publier</strong>.</li>
+</ol>
+<pre style="white-space:pre-wrap;background:#F4EBF6;padding:1rem;border-radius:12px">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Chaque personne ne peut lire et écrire QUE son propre espace.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null &amp;&amp; request.auth.uid == uid;
+    }
+  }
+}</pre>
+<p>Ensuite, dans Mon QG sur ton Mac : <strong>Réglages › Mes appareils</strong> › ton e-mail, un mot de passe › <strong>Créer mon compte</strong>. Sur chaque autre appareil : <strong>Me connecter</strong>.</p>
+<h2>B. GitHub (l’adresse de l’application)</h2>
+<ol>
+  <li>Si tu n’as pas de compte : <code>github.com</code> › <em>Sign up</em> (e-mail, mot de passe, un nom d’utilisateur). Gratuit.</li>
+  <li>Je t’envoie ensuite un formulaire pour créer le dépôt <code>mon-qg</code> : tu le valides avec ta connexion GitHub. Je ne peux pas le créer à ta place.</li>
+  <li>Ce dépôt sera <strong>public</strong> (obligatoire pour l’hébergement gratuit) : il contient seulement le code de l’appli, <strong>jamais tes données</strong>, ni ton lien d’agenda, ni la clé du budget.</li>
+</ol>
+
+<h2>Ensuite</h2>
+<p>Avec le bloc Firebase, je branche la connexion et la synchronisation, je publie, et je te donne l’adresse. Tu crées ton mot de passe, tu importes ta dernière sauvegarde (rien à ressaisir), puis tu ajoutes Mon QG à l’écran d’accueil de ton téléphone.</p>
+</main></body></html>

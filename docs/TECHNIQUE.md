@@ -1,0 +1,137 @@
+# Mon QG — Notes techniques
+
+Ces notes s'adressent à toute personne (ou IA) qui reprendrait le code.
+
+## Choix techniques
+
+- **Vanilla JS, en scripts classiques** (pas de modules ES) : les modules sont bloqués sur `file://`. Or l'application doit s'ouvrir d'un double-clic, sans serveur. Tout est rangé sous un objet global `QG`.
+- **Pas de dépendances, pas de compilation, pas de CDN** : l'application fonctionne hors ligne et ne contacte aucun service.
+- **localStorage**, sous la clé `monqg:data` : un seul document JSON (environ 100 Ko pour des centaines de tâches). Les copies de sécurité sont dans `monqg:copies` (5 au maximum). En cas d'échec de lecture, les données brutes sont copiées dans `monqg:illisible:<horodatage>` et l'application passe en lecture seule.
+- **Dates** stockées en `AAAA-MM-JJ` et heures en `HH:MM`. Le calcul se fait en UTC « calendaire », ce qui évite les problèmes de changement d'heure. Le « maintenant » est toujours lu dans le fuseau `Europe/Paris` via `Intl`.
+- **Rendu** : chaque vue renvoie une chaîne HTML (`render`), puis branche ses écouteurs (`mount`). Les actions globales passent par `data-action="…"` → `QG.actions[...]`. Chaque modification passe par `QG.store.commit()`, qui enregistre puis réaffiche.
+- **Multi-onglets** : l'évènement `storage` recharge l'état venu d'un autre onglet au lieu de l'écraser.
+
+## Modèle de données (`schemaVersion: 1`)
+
+```
+state = {
+  schemaVersion, meta: { createdAt, lastSavedAt, lastExportAt, rev },
+  settings: { theme, currentPerson, people[], domains[], availability{personne:{0..6:{active,start,end}}}, lunch, planner },
+  tasks[]:    { id, title, description, domainId, projectId, ownerId, priority, dueDate, plannedDate, size (rapide|moyenne|grosse, schéma v2), durationMin (facultatif, minuté),
+                status (a_faire|en_cours|en_attente|terminee), subtasks[], recurrence, dependsOn[], energy,
+                inbox, starDate, postponeCount, seriesId, demo, createdAt, updatedAt, doneAt },
+  events[]:   { id, title, date, start, end, allDay, location, notes, domainId, who[], recurrence, exceptions[], demo },
+  projects[]: { id, name, domainId, objective, description, dueDate, steps[], progressMode, progress, nextAction,
+                showOnHome, status, demo },
+  plans:      { "AAAA-MM-JJ|personne": { items[], free[], unplaced[], excluded[], stats, notes[], sig } },
+  dayNotes:   { "AAAA-MM-JJ": { meal } },
+  wellbeing:  { moods{personne:{date:{score 1..5, note}}}, moodSkips, periods{personne:[{id,start,end,note}]},
+                cycleEnabled{personne:bool}, showCycleOnHome, askMoodOnHome }
+}
+recurrence = { freq: daily|weekly|monthly|yearly, interval, weekdays[], until, anchor }
+```
+
+**Règle d'évolution** : `store.migrate()` complète les champs manquants par fusion et ne supprime jamais un champ inconnu. Une copie de sécurité est créée quand `schemaVersion` change. Une nouvelle phase ajoute donc des clés (`freya`, `editorial`, `recipes`…) sans casser les anciennes.
+
+## Tests
+
+```
+node tests/unit.js                 # 33 tests de logique (dates, récurrences, stockage, import, planification)
+node tests/e2e.js [dossier]        # 19 parcours dans Chromium (Playwright), dont la persistance après fermeture
+node tests/smoke.js [dossier]      # captures de tous les écrans, sur ordinateur et sur mobile
+```
+
+Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chromium). Ils ne sont pas nécessaires pour utiliser l'application.
+
+## Préparer la phase 4 (synchronisation)
+
+- Ajouter dans `store.js` un adaptateur (par exemple Supabase) appelé depuis `save()` et `load()`. Les vues n'ont pas à changer.
+- Les droits l’utilisatrice/le conjoint devront être contrôlés **côté serveur** (règles d'accès par ligne), jamais par le seul filtrage de l'interface.
+- Ajouter un `service-worker.js` une fois l'application hébergée en HTTPS (le manifeste est déjà présent).
+
+## Version 1.2
+
+- **Schéma v2** : `size` remplace les minutes au quotidien. La migration convertit `durationMin` en taille (≤ 20 min → rapide, ≤ 75 → moyenne, au-delà → grosse) et garde l'ancienne valeur dans `legacyDurationMin`. Une copie de sécurité est prise automatiquement avant migration.
+- **Planification par moments** : le moteur place toujours les tâches dans les créneaux libres (pour respecter la marge de 70 %), mais l'accueil les affiche regroupées par moment (`planner.moments`). Une tâche plus longue que le plus grand créneau libre est écartée dès la sélection, pour ne pas consommer le budget du jour.
+- **Polices** : Nunito (texte), Fraunces (titres) et Caveat (touches manuscrites), sous licence libre SIL Open Font License, stockées dans `fonts/` (aucun appel à Internet).
+- **Schéma v3 (objectifs simplifiés)** : les étapes d'un objectif sont désormais des tâches (`projectId`). La migration convertit les anciennes `steps` et la `nextAction` en tâches, sans doublon (comparaison des titres), et garde l'original dans `legacySteps`. La prochaine étape et l'avancement sont calculés (`store.nextStep`, `store.projectProgress`).
+- **Rendez-vous réalisés** : `eventLog["<idRendezVous>|<date>"] = { title, domainId, date, amount, payment, note, at }`. Le titre et le domaine sont copiés pour que les encaissements restent connus même si le rendez-vous est supprimé (base du chiffre d'affaires de la phase 2).
+
+## Version 1.3 (phase 2a)
+
+- `js/business.js` : calculs du salon (`QG.business`) et du poids (`QG.weight`), sans affichage, testés dans `tests/unit.js`.
+- `js/charts.js` : graphiques SVG maison (barres, courbe). Couleur de série validée pour le daltonisme et le contraste : #7B4FA3 (clair) et #A97FD0 (sombre) ; points bruts en gris de contexte.
+- `business` : `revenueTarget`, `socialRate` et `extra` (autres encaissements), par domaine. Domaines : nouveau champ `pro`.
+- `wellbeing.weights[personne][date] = { kg }`, `wellbeing.weightGoal[personne]`.
+- Le chiffre d'affaires ne compte que les rendez-vous cochés « fait » avec un tarif, hors « pas encore réglé ». La comparaison d'un mois en cours se fait à la même date du mois précédent.
+
+## Version 1.4
+
+- `ui.timeSelect` : listes d'heures de 30 en 30 minutes (06:00 à 23:30) à la place des champs heure du navigateur ; une heure hors grille déjà enregistrée reste proposée.
+- Rendez-vous pro : fin = début + 1 h 30 tant que la fin n'a pas été touchée à la main ; la cliente suit le titre tant qu'elle n'a pas été modifiée (`business.guessClient`).
+- Modes de règlement limités à CB et espèces (`store.PAY_MODES`). Les anciennes saisies chèque / virement restent comptées dans le total (« dont … »).
+- `wellbeing.food[personne][date] = { meals: { petitdej, dejeuner, diner, encas }, drinks: { eau, cafe, the, tisane }, other }`. Un jour vide est supprimé.
+- Tests navigateur : après un échec, la page est rechargée. C'était la cause des échecs « en cascade » (une fenêtre restée ouverte bloquait les parcours suivants).
+
+## Version 1.5
+
+- Personnes : enfant 1 et enfant 2 ajoutés (`kid: true`) par la migration s'ils manquent. Ils peuvent porter des tâches et des routines, mais n'apparaissent pas dans « Je suis » (`ui.adultOptions`). Leurs routines s'affichent sur l'accueil des adultes.
+- Routines : plusieurs jours par semaine (`weekdays`), alternance via `task.rotation = [id1, id2]` : `completeTask` donne la tâche suivante à la personne suivante.
+- Repas : `wellbeing.foodGoals[personne] = [{ id, type: 'drink'|'tag'|'check', key, cmp: 'min'|'max', n, label }]`, étiquettes par repas `food[...].tags[repas] = ['legumes', 'proteines']`, cases `checks`. Un jour sans saisie n'a pas de score. « Tisane » remplacée par « Ice tea zéro » (les tisanes déjà notées restent affichées ce jour-là).
+- 3 priorités : une tâche « priorité haute » sans aucune date redevient proposable (bug introduit en v1.2).
+- Cliente : `business.guessClient` reprend le titre entier sans « rendez-vous / RDV / cliente ». La migration répare les clientes enregistrées « vous ».
+- Conflit horaire : signalé seulement si le créneau est nouveau ou modifié.
+- Freya : onglets `?onglet=salon|formation|reseaux` (`tabs` dans spaces.js).
+- Ajout de tâche : pastilles `ui.chipRadios` (un 2e clic décoche).
+- Accueil : ordre rendez-vous, routines, échéances, lien repas, temps libre, objectifs, bien-être. « Pour démarrer en douceur » retiré de l'accueil (la fonction `planner.easyStart` reste disponible).
+
+## Version 1.6 (phase 2b : calendrier éditorial)
+
+- `posts[]` : `{ id, date, format, subject, script, shots[], equipment, caption, cover, editing[], notes, prep, validated, validatedAt, demo }`. `validated` n'est jamais mis à vrai par le code sans clic de l’utilisatrice ; l'import le force à faux.
+- `settings.editorial` : `rhythm [{ wd, alt, theme }]`, `validateDaysBefore` (7), `checkWeekday` (4 = jeudi), `avoidWeekdays` ([1] = lundi), `ownerId`.
+- `js/editorial.js` (logique pure, testée) : `weeks`, `check`, `prepPlan`, `themeOf`. Vue : `js/views/editorial.js`, branchée sur l'onglet `?onglet=reseaux` de Freya.
+- Tâches de préparation : `task.postId`, `task.postKind` (tournage, montage, legende), `task.avoidWeekdays`. `store.syncPostTasks` crée ou met à jour sans doublon et garde les cases déjà cochées. Le planificateur ignore une tâche un jour listé dans `avoidWeekdays`.
+- Nouveau domaine `freya-reseaux` ajouté par la migration s'il manque.
+- Import : clé `publications` (ou `posts`) ; un texte collé contenant un bloc ```json … ``` est accepté.
+
+## v1.7 — banque d'idées, posts gagnants, mode de la semaine
+
+- `post.date` peut être `null` : c'est une idée (banque d'idées). `store.syncPostTasks` ne crée rien sans date. Nouveaux champs : `theme`, `winner`, `winnerAt`, `variantOf`.
+- `editorial.js` : `ideas`, `published`, `winners`, `freeSlots` (créneaux libres des 3 semaines, thème demandé d'abord), `variantOf`.
+- Import : une publication sans date est acceptée (idée) ; clé de doublon `idée|sujet`.
+- `settings.weekModes` : `"personne:lundi" → "chargee" | "vacances"` (absent = normale). `planner.weekMode`, `planner.setWeekMode`.
+  - Chargée : taux de remplissage divisé par 2, nombre maximum de tâches divisé par 2 (arrondi au-dessus).
+  - Vacances : seules les tâches étoilées ou planifiées ce jour-là (hors routines et préparation des posts) ; pas de priorités suggérées ; routines repliées sur l'accueil.
+  - Le mode entre dans la signature du programme : changer de mode déclenche un recalcul.
+
+## v1.8 — carnet « Mes assiettes »
+
+- `js/views/food.js` réécrit : par repas, `wellbeing.food[qui][date].tags[repas]` = liste parmi maison, legumes, proteines, pouce, plaisir, saute (« saute » exclusif) ; `meals[repas]` = un mot facultatif.
+- Objectifs (`wellbeing.foodGoals`) et boissons (`drinks`, `other`) ne sont plus affichés ni modifiés, mais restent dans les données et les sauvegardes. Un jour qui contient d'anciennes boissons n'est pas effacé.
+- v1.8.1 : retour au journal écrit (`meals[repas]`, texte libre). Les pastilles de la v1.8 (`tags`) ne sont plus affichées mais restent dans les données. `QG.food.aiText(qui, jour, nbJours)` prépare le journal + la consigne d'estimation des calories pour ChatGPT / Claude.
+- v1.9 : `js/review.js` (`QG.review`, logique pure : `day` = liste du jour = 3 priorités + programme + routines du jour + tâches faites aujourd'hui qui en faisaient partie ; `week` = bilan d'une semaine lundi-dimanche, heure de Paris) et `js/views/review.js` (`QG.reviewUI` : anneau, tuiles, fenêtre « Ma semaine en bref », carte d'accueil vendredi-lundi). Cocher une tâche : classe `is-completing`, 380 ms d'animation (immédiat si « réduire les animations »), puis `completeTask`.
+- v2.0 : `QG.reviewUI.tiles` (grille `.bento` : bandeau, anneau, semaine, encaissé du mois via `QG.business.month`). `RV.fresh` (remis à vrai à chaque changement d'écran) déclenche l'entrée animée une seule fois ; `RV.prev` sert de point de départ aux chiffres. `ui.motionOK()`, `ui.sparks(x, y)`, `ui.countUp(root)`. Réglage `settings.motion` : auto | on | off (attribut `data-motion` sur `<html>`).
+- v2.1 : accueil construit par `js/views/home.js` (`QG.home` : hero, stories, ring, priorities, day, cash, routines, reseaux, meals, mood, dues, animate). La photo du bandeau est dans `localStorage['monqg:photo']` (JPEG réduit à 1800 px), hors des sauvegardes JSON. Les anciennes cartes (post-it, bento v2.0, carte bilan) ne sont plus utilisées sur l'accueil.
+
+## v2.2 — Bloc Salon (flux iCal)
+
+- `js/salon-feed.js` (`QG.salonFeed`) : lit un flux iCal (lignes repliées, échappements, heures UTC converties à l'heure de Paris, journées entières, blocages, annulations ignorées). Le titre « Cliente – Prestation » est coupé au premier tiret entouré d'espaces.
+- Stockage séparé : `monqg:salonFeed` (lien privé) et `monqg:salonCache` (rendez-vous lus, sans téléphone). Aucun des deux n'est dans `monqg:data`, donc ni dans les sauvegardes ni dans les copies automatiques.
+- Rechargement : au démarrage (`QG.start`), puis au retour sur l'onglet si le dernier essai date de plus de 30 min. En cas d'échec, l'affichage garde la dernière lecture et l'indique.
+- Limite : un fichier ouvert depuis le disque a l'origine `null`. La lecture n'est possible que si le serveur répond avec `Access-Control-Allow-Origin`. Sinon : import manuel d'un fichier .ics (Réglages).
+- Tests : 3 tests de logique avec un flux fictif ; parcours navigateur vérifié à part sur le vrai flux (lecture refusée par le serveur, puis lecture autorisée simulée), sans écrire le lien dans le dépôt.
+
+## v2.3 — Polices et page « Mes tâches »
+
+- Polices locales (`fonts/`, licence OFL, voir `fonts/LICENCES.txt`). Variables CSS : `--font-title` (selon `settings.titleFont`, appliqué par `html[data-titlefont]`), `--font-body` (Jost), `--font-script` (Pinyon Script). Les anciennes règles `--font-hand` utilisent maintenant l'italique de la police des titres.
+- `QG.taskCard` : carte de tâche du tableau. `QG.taskRow` reste utilisé par la vue liste, l'onglet « Faites » et les autres écrans.
+- Actions ajoutées : `task-classify` (domaine d'un geste, avec Annuler), `task-col` (onglet de colonne sur téléphone), `task-search-open`.
+- Paramètres de route : `vue=liste`, `tout_<colonne>=1` (afficher toutes les cartes d'une colonne), `cherche=1`.
+- `ui.domainIcon(id)` : icône par domaine, partagée.
+
+## v2.4 — Style commun
+
+- `ui.pageHead({ eyebrow, title, stats, actions })` : en-tête de toutes les pages (Agenda, Objectifs, Réglages, espaces).
+- `QG.quickBubbles(preset)` : options de saisie rapide en bulles, partagées par « Mes tâches » et le bouton +.
+- Couche CSS « v2.4 » en fin de `style.css` : cartes, titres de section, onglets, boutons. Elle surcharge les anciennes règles sans les supprimer.
+- `QG.recur.eventsOn` ajoute les rendez-vous du flux (`id: 'salon:<uid>'`, `salon: true`, lecture seule) pour la personne principale. Les blocages et les rendez-vous sur plusieurs jours sont affichés « toute la journée ». Les actions `event-edit` et `event-done` ouvrent une fiche en lecture seule pour ces identifiants.

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Échanger avec ChatGPT et Claude · Mon QG</title>
+<style>
+  body { margin: 0; background: #F8F3F8; color: #261D30; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 500; }
+  h1 { font-size: 2.2rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.5rem; margin: 2.5rem 0 .75rem; }
+  .eyebrow { color: #89669E; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; margin: 0; }
+  pre { background: #fff; border-radius: 16px; padding: 1.1rem 1.25rem; overflow-x: auto; font-size: .86rem; line-height: 1.5; box-shadow: 0 8px 28px rgba(80,54,94,.07); white-space: pre-wrap; }
+  code { background: #EFE4F4; padding: .05em .35em; border-radius: 6px; font-size: .9em; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 16px; overflow: hidden; font-size: .92rem; }
+  th, td { text-align: left; padding: .55rem .8rem; border-top: 1px solid #EDE3F0; vertical-align: top; }
+  th { background: #F5EEF7; }
+  .tip { background: #F5EEF7; border-radius: 14px; padding: .9rem 1.1rem; margin: 1rem 0; }
+  button { font: inherit; font-weight: 600; background: #50365E; color: #fff; border: 0; border-radius: 999px; padding: .5rem 1rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Mon QG</p>
+  <h1>Échanger avec ChatGPT et Claude</h1>
+  <p>Mon QG fonctionne sans intelligence artificielle intégrée. Tu peux en revanche demander à ChatGPT ou à Claude de <strong>préparer des données</strong> (tâches, projets, rendez-vous) dans un format que Mon QG sait importer.</p>
+
+  <h2>En 4 étapes</h2>
+  <ol>
+    <li>Copie la <strong>consigne ci-dessous</strong> et colle-la dans ta conversation avec l'IA, suivie de ta demande (par exemple : « découpe mon projet de formation en tâches »).</li>
+    <li>L'IA répond avec un bloc de texte JSON. Copie-le dans un fichier texte que tu enregistres sous le nom <code>import.json</code>. Sur Mac : TextEdit › Format › <em>Convertir au format texte</em>.</li>
+    <li>Dans Mon QG : Réglages › <strong>Restaurer ou importer un fichier…</strong>, puis choisis <code>import.json</code>.</li>
+    <li>Vérifie l'aperçu. Les doublons possibles sont décochés et les erreurs signalées. Rien n'est ajouté avant ta confirmation, et rien n'est jamais écrasé.</li>
+  </ol>
+
+  <h2>La consigne à donner à ton IA</h2>
+  <p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('prompt').innerText).then(()=>{this.textContent='Copié ✓'})">Copier la consigne</button></p>
+<pre id="prompt"><code>Tu vas préparer des données pour mon application « Mon QG ».
+Réponds UNIQUEMENT avec un bloc JSON valide, sans commentaire, au format suivant :
+
+{
+  "projects": [
+    { "nom": "…", "domaine": "…", "objectif": "…", "description": "…",
+      "echeance": "AAAA-MM-JJ", "etapes": ["première étape concrète", "…"] }
+  ],
+  "tasks": [
+    { "titre": "…", "description": "…", "domaine": "…", "projet": "nom exact d'un projet",
+      "responsable": "Moi" ou "Alex", "priorite": "haute" | "normale" | "basse",
+      "echeance": "AAAA-MM-JJ", "datePlanifiee": "AAAA-MM-JJ", "taille": "rapide | moyenne | grosse",
+      "energie": "faible" | "moyenne" | "forte", "sousTaches": ["…", "…"] }
+  ],
+  "events": [
+    { "titre": "…", "date": "AAAA-MM-JJ", "debut": "HH:MM", "fin": "HH:MM",
+      "journeeEntiere": false, "lieu": "…", "domaine": "…", "participants": ["Moi"] }
+  ]
+}
+
+Règles :
+- Seul « titre » (ou « nom » pour un projet) est obligatoire. N'invente pas de dates : omets le champ si tu ne sais pas.
+- Domaines possibles : Freya Salon, Freya Formation, Maison et travaux, Famille, Cuisine, Finances, Bien-être, Personnel.
+- Dates au format AAAA-MM-JJ, heures sur 24 h (HH:MM).
+- Pour chaque tâche, indique une "taille" au feeling : rapide (quelques minutes), moyenne (environ une heure) ou grosse (une demi-journée, à découper en étapes). N'ajoute "duree" (en minutes) que pour ce qui est vraiment minuté : sport, rendez-vous cliente.
+- Découpe les grosses tâches : idéalement 15 à 90 minutes chacune, commençant par un verbe d'action.
+- Omets les listes vides (« projects », « tasks » ou « events ») dont tu n'as pas besoin.</code></pre>
+
+  <h2>Les champs reconnus</h2>
+  <table>
+    <thead><tr><th>Champ</th><th>Exemple</th><th>Remarque</th></tr></thead>
+    <tbody>
+      <tr><td><code>titre</code></td><td>Rédiger le programme</td><td>Obligatoire pour une tâche ou un rendez-vous</td></tr>
+      <tr><td><code>domaine</code></td><td>Freya Formation</td><td>Doit exister dans Réglages › Domaines, sinon l'élément est signalé en erreur</td></tr>
+      <tr><td><code>projet</code></td><td>Lancer la formation</td><td>Nom d'un projet existant ou importé dans le même fichier</td></tr>
+      <tr><td><code>echeance</code>, <code>datePlanifiee</code>, <code>date</code></td><td>2027-01-15 ou 15/01/2027</td><td>Les deux formats sont acceptés</td></tr>
+      <tr><td><code>taille</code></td><td>moyenne</td><td><em>rapide</em>, <em>moyenne</em> ou <em>grosse</em> : une estimation au feeling</td></tr>
+      <tr><td><code>duree</code></td><td>20</td><td>En minutes, seulement si c’est vraiment minuté (sport…)</td></tr>
+      <tr><td><code>priorite</code></td><td>haute</td><td>haute, normale ou basse</td></tr>
+      <tr><td><code>energie</code></td><td>forte</td><td>faible, moyenne ou forte</td></tr>
+      <tr><td><code>responsable</code></td><td>Alex</td><td>Prénom tel qu'il apparaît dans Réglages › Personnes</td></tr>
+      <tr><td><code>debut</code>, <code>fin</code></td><td>14:00</td><td>Pour les rendez-vous. La fin doit être après le début</td></tr>
+    </tbody>
+  </table>
+  <p>Les noms anglais (<code>title</code>, <code>dueDate</code>, <code>durationMin</code>…) sont aussi acceptés. Une tâche sans domaine arrive en haut de « Mes tâches », dans « À classer ».</p>
+
+  <h2 id="publications">Calendrier éditorial : publications, scripts, plans à filmer</h2>
+  <p>Dans <em>Freya › Les réseaux</em>, le bouton <strong>« Coller une réponse de ChatGPT / Claude »</strong> accepte directement la réponse de ton IA, même avec du texte autour : Mon QG y cherche le bloc de données, puis t’affiche l’aperçu, les erreurs et les doublons (même date + même sujet) avant d’ajouter quoi que ce soit. Les publications importées arrivent toujours <strong>« à valider »</strong> : c’est toi qui valides, publication par publication.</p>
+  <p>Le plus simple : dans <em>Freya › Les réseaux</em>, bouton <strong>« Consigne pour mon IA »</strong> puis « Copier la consigne ». Elle suit automatiquement ton rythme réglé. Version de référence (adapte la période) :</p>
+<pre id="prompt-posts"><code>Prépare mes publications Instagram pour mon salon de prothésie ongulaire « Freya »,
+du [date de début] au [date de fin], au format JSON ci-dessous, dans un seul bloc de code.
+
+Rythme : 2 publications par semaine. Mercredi = expertise ou formation ;
+vendredi = salon et clientèle locale. L'humour et ma personnalité peuvent apparaître dans les deux.
+Varie les formats : reel, face caméra, démonstration, humour, réalisation cliente, carrousel.
+Un carrousel par semaine en général, parfois aucun, jamais plus de deux.
+
+{
+  "publications": [
+    {
+      "date": "AAAA-MM-JJ",
+      "sujet": "…",
+      "format": "reel | face caméra | démonstration | humour | réalisation cliente | carrousel",
+      "script": "accroche, déroulé, phrase de fin",
+      "plans": ["plan 1 à filmer", "plan 2 à filmer"],
+      "materiel": "trépied, lampe…",
+      "montage": ["tâche de montage 1", "tâche de montage 2"],
+      "legende": "texte de la légende avec hashtags",
+      "couverture": "idée de couverture"
+    }
+  ]
+}
+
+Règles : dates au format AAAA-MM-JJ ; n'invente aucun fait sur mes clientes ;
+un plan à filmer par ligne de la liste « plans ».
+Si je te demande seulement des idées, mets "date": null et ajoute "theme".</code></pre>
+  <table>
+    <thead><tr><th>Champ</th><th>Remarque</th></tr></thead>
+    <tbody>
+      <tr><td><code>sujet</code></td><td>Obligatoire</td></tr>
+      <tr><td><code>date</code></td><td>Facultative : sans date (ou <code>null</code>), la publication arrive dans la banque d'idées</td></tr>
+      <tr><td><code>theme</code></td><td>Facultatif : l'un des thèmes de ton rythme (ex. « Expertise ou formation »). Sert à ranger les idées.</td></tr>
+      <tr><td><code>format</code></td><td>reel, face caméra, démonstration, humour, réalisation cliente ou carrousel</td></tr>
+      <tr><td><code>plans</code>, <code>montage</code></td><td>Listes (ou texte, une ligne par élément). Elles deviennent les cases à cocher des tâches « Tourner » et « Monter ».</td></tr>
+      <tr><td><code>script</code>, <code>materiel</code>, <code>legende</code>, <code>couverture</code>, <code>notes</code></td><td>Texte libre</td></tr>
+      <tr><td><code>validee</code> / <code>validated</code></td><td><strong>Ignoré</strong> : une publication n’est jamais validée par un import</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="cuisine">Cuisine : recettes et menus</h2>
+<pre><code>{
+  "recettes": [
+    { "nom": "Chili", "categorie": "Plat", "portions": 6,
+      "ingredients": ["500 g de bœuf haché", "2 boîtes de haricots rouges", "1 oignon"],
+      "etapes": ["Faire revenir l’oignon et la viande", "Ajouter les haricots, mijoter 30 min"],
+      "aAnticiper": { "texte": "Décongeler le bœuf", "joursAvant": 1 } }
+  ],
+  "menus": [
+    { "date": "2027-01-05", "repas": "soir", "recette": "Chili", "personnes": 6 },
+    { "date": "2027-01-06", "repas": "midi", "libre": "Restes de chili" }
+  ]
+}</code></pre>
+  <p>« repas » : <code>midi</code> ou <code>soir</code>. « recette » doit porter le même nom qu’une recette existante ou importée en même temps, sinon le repas est noté comme repas libre. Un repas déjà prévu le même jour au même moment est <strong>remplacé</strong> : l’aperçu l’indique (« Remplace … ») et tu peux décocher la ligne pour garder l’ancien.</p>
+
+  <h2>Exporter vers une IA</h2>
+  <p>Pour demander un avis à une IA sur ton organisation, exporte une sauvegarde (Réglages › Exporter) et joins le fichier à ta conversation.</p>
+  <div class="tip"><strong>Attention à la confidentialité</strong> : ce fichier contient <em>toutes</em> tes données (rendez-vous, santé, finances…). Pense-y avant de l'envoyer à un service en ligne. En cas de doute, n'en copie qu'une partie.</div>
+
+  <h2>Exemple complet</h2>
+  <p>Le fichier <code>exemple-import.json</code>, rangé à côté de cette page, peut être importé tel quel pour essayer.</p>
+</main>
+</body>
+</html>

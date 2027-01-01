@@ -1,0 +1,488 @@
+// Parcours réels dans un navigateur (Chromium) : node tests/e2e.js [dossier-captures]
+const { chromium } = require('playwright');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const assert = require('assert');
+
+const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const SHOTS = process.argv[2];
+let passed = 0, failed = 0;
+async function step(name, fn) {
+  try { await fn(); passed++; console.log('  ✓ ' + name); } catch (e) {
+    failed++; console.log('  ✗ ' + name + '\n    ' + e.message.split('\n')[0]);
+    // Un échec laisse souvent une fenêtre ouverte, qui bloquerait tous les parcours suivants : on recharge la page.
+    if (process.env.E2E_DEBUG && global.__page) { console.log('    (détail) ' + e.message.split('\n').slice(0, 4).join(' | ')); try { await global.__page.screenshot({ path: '/tmp/claude-0/s/974204860227/scratchpad/fail-' + passed + '-' + failed + '.png' }); } catch (_) {} }
+    if (global.__page) { try { await global.__page.reload(); } catch (_) { /* rien */ } }
+  }
+}
+
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'monqg-'));
+  const errors = [];
+  const open = async (viewport = { width: 1366, height: 900 }) => {
+    const ctx = await chromium.launchPersistentContext(dir, { viewport, locale: 'fr-FR', timezoneId: 'Europe/Paris', acceptDownloads: true });
+    const page = ctx.pages()[0] || await ctx.newPage();
+    global.__page = page;
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(URL);
+    await page.waitForTimeout(400);
+    return { ctx, page };
+  };
+  let { ctx, page } = await open();
+
+  await step('premier lancement : message d’accueil et données d’exemple', async () => {
+    await page.getByRole('dialog').getByText('Bienvenue dans Mon QG').waitFor();
+    await page.getByRole('button', { name: "C'est parti" }).click();
+    assert.ok(await page.evaluate(() => QG.store.demoCount()) > 3);
+    await page.locator('.home2 .hc-book .pl-day.is-today').waitFor();
+  });
+
+  await step('ajout rapide avec le titre seul → dans les tâches à faire, sans « À classer »', async () => {
+    await page.locator('.fab').click();
+    await page.getByLabel("Qu'as-tu en tête ?").fill('Appeler le comptable');
+    await page.getByLabel("Qu'as-tu en tête ?").press('Enter');
+    await page.goto(URL + '#/taches');
+    await page.getByRole('button', { name: 'Appeler le comptable', exact: true }).first().waitFor();
+    assert.strictEqual(await page.locator('.group-tosort, .tcol-tosort, .tst-sort').count(), 0);
+    // Ajout avec domaine et taille d'un clic (pastilles), puis 2e clic = décocher
+    await page.locator('.fab').click();
+    const q = page.getByRole('dialog');
+    await q.getByLabel("Qu'as-tu en tête ?").fill('Aller chercher les colis');
+    await q.locator('.tq-dom[title="Famille"]').click();
+    await q.locator('label[title^="Rapide"]').click();
+    await q.locator('label[title^="Moyenne"]').click();
+    await q.locator('label[title^="Moyenne"]').click();
+    await q.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    const colis = await page.evaluate(() => QG.store.state.tasks.find((t) => t.title === 'Aller chercher les colis'));
+    assert.strictEqual(colis.domainId, 'famille');
+    assert.strictEqual(colis.size, null, 'la taille décochée au 2e clic');
+    // Date et étoile dès la saisie
+    await page.locator('.fab').click();
+    const q2 = page.getByRole('dialog');
+    await q2.getByLabel("Qu'as-tu en tête ?").fill('Payer la cantine');
+    await q2.locator('label[title="Demain"]').click();
+    assert.strictEqual(await q2.locator('label[title="Importante"]').count(), 0, 'plus de bouton « importante »');
+    await q2.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    const cant = await page.evaluate(() => QG.store.state.tasks.find((t) => t.title === 'Payer la cantine'));
+    assert.strictEqual(cant.plannedDate, await page.evaluate(() => QG.U.addDays(QG.U.today(), 1)));
+    await page.locator('.fab').click();
+    const q3 = page.getByRole('dialog');
+    await q3.getByLabel("Qu'as-tu en tête ?").fill('Tâche étoilée');
+    await q3.locator('label[title="Dans mes 3 priorités du jour"]').click();
+    await q3.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    const star = await page.evaluate(() => QG.store.state.tasks.find((t) => t.title === 'Tâche étoilée'));
+    assert.strictEqual(star.plannedDate, await page.evaluate(() => QG.U.today()));
+  });
+
+  await step('modifier une tâche (domaine, échéance, taille, sous-tâche)', async () => {
+    await page.getByRole('button', { name: 'Appeler le comptable', exact: true }).click();
+    const d = page.getByRole('dialog');
+    await d.locator('[name=domainId]').selectOption('finances');
+    await d.locator('[name=dueDate]').fill('2026-12-31');
+    await d.locator('.size-pick', { hasText: 'Moyenne' }).click();
+    await d.locator('#new-sub').fill('Préparer les questions');
+    await d.locator('#new-sub').press('Enter');
+    await d.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.goto(URL + '#/taches?vue=liste');
+    const row = page.locator('.task-row', { hasText: 'Appeler le comptable' });
+    await row.getByText('Finances').waitFor();
+    await row.getByText('0/1 étapes').waitFor();
+    await row.locator('.chip-size-moyenne').waitFor();
+  });
+
+  await step('persistance après fermeture complète du navigateur', async () => {
+    await ctx.close();
+    ({ ctx, page } = await open());
+    await page.goto(URL + '#/taches?vue=liste');
+    await page.getByRole('button', { name: 'Appeler le comptable', exact: true }).waitFor();
+  });
+
+  await step('terminer puis annuler', async () => {
+    await page.goto(URL + '#/taches?vue=liste');
+    const row = page.locator('.task-row', { hasText: 'Appeler le comptable' });
+    await row.locator('.check-btn').click();
+    await page.goto(URL + '#/taches?onglet=terminees');
+    await page.getByRole('button', { name: 'Appeler le comptable', exact: true }).waitFor();
+    await page.locator('.task-row', { hasText: 'Appeler le comptable' }).locator('.check-btn').click();
+    await page.goto(URL + '#/taches?vue=liste');
+    await page.getByRole('button', { name: 'Appeler le comptable', exact: true }).waitFor();
+  });
+
+  await step('tableau des tâches : colonnes sans « À classer », carte en icônes', async () => {
+    await page.goto(URL + '#/taches?vue=colonnes');
+    await page.locator('.tboard .tcol-today').waitFor();
+    await page.locator('#capture-form input[name=title]').fill('Trier les factures');
+    await page.locator('#capture-form input[name=title]').press('Enter');
+    await page.locator('.tcard', { hasText: 'Trier les factures' }).waitFor();
+    assert.strictEqual(await page.locator('.tcol-tosort').count(), 0);
+    assert.strictEqual(await page.evaluate(() => QG.store.state.tasks.find((x) => x.title === 'Trier les factures').domainId), null);
+    // saisie en bulles : domaine + demain
+    await page.locator('#capture-form input[name=title]').fill('Ranger le garage');
+    await page.locator('#capture-form .tq-dom[title="Maison et travaux"]').click();
+    await page.locator('#capture-form label[title="Demain"]').click();
+    await page.locator('#capture-form .tq-go').click();
+    const g = await page.evaluate(() => QG.store.state.tasks.find((x) => x.title === 'Ranger le garage'));
+    assert.strictEqual(g.domainId, 'maison');
+    assert.strictEqual(g.plannedDate, await page.evaluate(() => QG.U.addDays(QG.U.today(), 1)));
+    await page.locator('.tcol-week .tcard', { hasText: 'Ranger le garage' }).waitFor();
+  });
+
+  await step('supprimer une tâche (avec confirmation)', async () => {
+    await page.goto(URL + '#/taches?vue=liste');
+    await page.locator('.task-row', { hasText: 'Appeler le comptable' }).getByRole('button', { name: "Plus d'actions" }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
+    await page.waitForTimeout(150);
+    assert.strictEqual(await page.getByRole('button', { name: 'Appeler le comptable', exact: true }).count(), 0);
+  });
+
+  await step('agenda : conflit horaire signalé à l’enregistrement', async () => {
+    const today = await page.evaluate(() => QG.U.today());
+    await page.evaluate((d) => { QG.store.state.events.push(QG.store.normEvent({ title: 'RDV existant', date: d, start: '20:00', end: '21:00', who: ['moi'] })); QG.store.commit(); }, today);
+    await page.goto(URL + `#/agenda?vue=jour&date=${today}`);
+    await page.getByRole('button', { name: 'Rendez-vous' }).click();
+    const d = page.getByRole('dialog');
+    await d.locator('[name=title]').fill('RDV en conflit');
+    const pick = async (scope, name, hh, mm) => { const w = scope.locator(`.tpick:has([name=${name}])`); await w.locator('[data-tp=h]').selectOption(hh); await w.locator('[data-tp=m]').selectOption(mm); };
+    await pick(d, 'start', '20', '30');
+    await pick(d, 'end', '21', '30');
+    await d.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByRole('dialog').getByText('Conflit horaire').waitFor();
+    await page.getByRole('button', { name: 'Enregistrer quand même' }).click();
+    await page.locator('.hint-warn', { hasText: 'Conflit horaire' }).waitFor();
+  });
+
+  await step('accueil : programme calculé, rendez-vous fixes intacts, explications visibles', async () => {
+    await page.goto(URL + '#/aujourdhui');
+    await page.locator('.hc-book .pl-day.is-today').waitFor();
+    if (await page.locator('.stories').count()) throw new Error('les ronds stories ne doivent plus être sur l’accueil');
+    const ok = await page.evaluate(() => {
+      const st = QG.store.state; const d = QG.U.today();
+      const plan = st.plans[QG.planner.key(d, 'moi')];
+      const evs = QG.recur.eventsOn(st, d, 'moi').filter((e) => !e.allDay);
+      return plan.items.filter((i) => i.type === 'task').every((i) => evs.every((e) => !(QG.U.toMin(i.start) < QG.U.toMin(e.end) && QG.U.toMin(e.start) < QG.U.toMin(i.end))));
+    });
+    assert.ok(ok, 'une tâche chevauche un rendez-vous');
+  });
+
+  await step('imprévu : temps bloqué et programme réorganisé', async () => {
+    await page.evaluate(() => QG.actions['plan-imprevu']());   // plus de bouton sur l'accueil (retiré à la demande)
+    await page.getByRole('dialog').getByRole('button', { name: '30 min' }).click();
+    const n = await page.evaluate(() => QG.store.state.events.filter((e) => e.title === 'Imprévu').length);
+    assert.strictEqual(n, 1);
+  });
+
+  await step('3 priorités : maximum respecté', async () => {
+    await page.goto(URL + '#/taches');
+    const stars = page.getByRole('button', { name: 'Ajouter à mes 3 priorités du jour' });
+    for (let i = 0; i < 4; i++) { await stars.first().click(); await page.waitForTimeout(80); }
+    const n = await page.evaluate(() => QG.store.state.tasks.filter((t) => t.starDate === QG.U.today() && t.ownerId === 'moi').length);
+    assert.strictEqual(n, 3);
+  });
+
+  await step('objectif : création avec étapes, ajout sur la carte, cocher, planifier', async () => {
+    await page.goto(URL + '#/objectifs');
+    await page.getByRole('button', { name: 'Nouvel objectif' }).click();
+    const d = page.getByRole('dialog');
+    await d.locator('[name=name]').fill('Objectif test');
+    await d.locator('[name=steps]').fill('Étape une\nÉtape deux');
+    await d.getByRole('button', { name: 'Enregistrer' }).click();
+    const card = page.locator('.project-card', { hasText: 'Objectif test' });
+    await card.locator('.step.is-next', { hasText: 'Étape une' }).waitFor();
+    await card.locator('.step-add input').fill('Étape trois'); await card.locator('.step-add input').press('Enter');
+    await card.getByText('Étape trois').waitFor();
+    await card.getByRole('button', { name: 'Cocher : Étape une' }).click();
+    await card.getByText('1/3 étapes').waitFor();
+    await card.locator('.step.is-next', { hasText: 'Étape deux' }).waitFor();
+    await card.locator('.step', { hasText: 'Étape deux' }).getByRole('button', { name: 'Planifier' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /Demain/ }).click();
+    const planned = await page.evaluate(() => (QG.store.state.tasks.find((t) => t.title === 'Étape deux') || {}).plannedDate);
+    assert.ok(planned, 'étape planifiée');
+  });
+
+  await step('phase 2 : rendez-vous fait avec tarif → chiffres du salon ; pesée notée', async () => {
+    // Un rendez-vous pro aujourd'hui, quel que soit le jour de la semaine où le test tourne.
+    const evId = await page.evaluate(() => { const S = QG.store; const e = S.normEvent({ title: 'Cliente test', date: QG.U.today(), start: '08:00', end: '09:00', domainId: 'freya-salon', who: ['moi'] }); S.state.events.push(e); S.commit(); return e.id; });
+    await page.goto(URL + '#/aujourdhui');
+    const before = await page.evaluate(() => QG.business.month(QG.store.state, 'freya-salon', QG.U.today().slice(0, 7)).revenue);
+    // Dans la fiche du rendez-vous : case Pro cochée, 2 règlements (moitié espèces, moitié CB), un seul bouton.
+    await page.locator(`.hc-book .pl-ev [data-id="${evId}"]`).click();
+    const d = page.getByRole('dialog');
+    assert.ok(await d.locator('[name=isPro]').isChecked());
+    await d.locator('[name=pay1Amount]').fill('30');
+    await d.locator('[name=pay1Mode]').selectOption('especes');
+    await d.locator('[data-pay-add]').click();
+    await d.locator('[name=pay2Amount]').fill('35');
+    await d.locator('[name=pay2Mode]').selectOption('cb');
+    await d.getByText('Total : 65 €').waitFor();
+    await d.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.waitForFunction((id) => QG.store.eventDone(id, QG.U.today()), evId);
+    const after = await page.evaluate(() => QG.business.month(QG.store.state, 'freya-salon', QG.U.today().slice(0, 7)).revenue);
+    assert.strictEqual(after, before + 65);
+    await page.goto(URL + '#/bienetre');
+    await page.locator('.weight-card [name=kg]').fill('64,2');
+    await page.locator('.weight-card').getByRole('button', { name: 'Noter' }).click();
+    const kg = await page.evaluate(() => QG.store.state.wellbeing.weights.moi[QG.U.today()].kg);
+    assert.strictEqual(kg, 64.2);
+    // Journal des repas retiré (v3.15) : il ne doit plus apparaître dans Bien-être.
+    assert.strictEqual(await page.locator('[data-food-meal]').count(), 0, 'journal des repas retiré');
+    await page.goto(URL + '#/bienetre');
+    // Nouveau rendez-vous pro : fin calée 1 h 30 après le début, cliente reprise du titre
+    await page.goto(URL + '#/agenda?vue=semaine');
+    await page.locator('[data-action=event-new]').first().click();
+    const nd = page.getByRole('dialog');
+    await nd.locator('[name=title]').fill('Inès remplissage');
+    await nd.locator('[name=isPro]').check();
+    const sw = nd.locator('.tpick:has([name=start])');
+    await sw.locator('[data-tp=h]').selectOption('14'); await sw.locator('[data-tp=m]').selectOption('00');
+    assert.strictEqual(await nd.locator('[name=end]').inputValue(), '15:30');
+    assert.strictEqual(await nd.locator('[name=client]').inputValue(), 'Inès remplissage');
+    await sw.locator('[data-tp=m]').selectOption('15');
+    assert.strictEqual(await nd.locator('[name=start]').inputValue(), '14:15', 'minutes libres (de 5 en 5)');
+    await page.keyboard.press('Escape');
+  });
+
+  await step('réseaux : publication créée dans un créneau, tâches de préparation, validation explicite', async () => {
+    await page.goto(URL + '#/freya?onglet=reseaux');
+    await page.locator('[data-action=post-new][data-date]').first().click();
+    const d = page.getByRole('dialog');
+    await d.locator('[name=subject]').fill('Test réseaux');
+    await d.locator('.chip-radio', { hasText: 'Reel' }).click();
+    await d.locator('[name=shots]').fill('Plan A\nPlan B');
+    await d.getByRole('button', { name: 'Enregistrer' }).click();
+    const p = await page.evaluate(() => { const x = QG.store.state.posts.find((y) => y.subject === 'Test réseaux'); return { v: x.validated, n: QG.store.postTasks(x.id).length, id: x.id, mon: QG.store.postTasks(x.id).some((t) => QG.U.weekday(t.plannedDate) === 1) }; });
+    assert.strictEqual(p.v, false, 'jamais validée sans clic');
+    assert.strictEqual(p.n, 3); assert.strictEqual(p.mon, false);
+    await page.locator(`.slot:has([data-id="${p.id}"]) [data-action=post-validate]`).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Je valide' }).click();
+    assert.strictEqual(await page.evaluate((id) => QG.store.post(id).validated, p.id), true);
+    // Consigne pour l'IA : générée d'après le rythme (mercredi, vendredi)
+    await page.getByRole('button', { name: 'Consigne pour mon IA' }).click();
+    const txt = await page.locator('.prompt-box').inputValue();
+    assert.ok(txt.includes('Mercredi : Expertise ou formation') && txt.includes('Vendredi : Salon et clientèle locale') && txt.includes('"publications"'));
+    await page.keyboard.press('Escape');
+    // Rythme : retirer un jour
+    await page.getByRole('button', { name: 'Rythme' }).click();
+    await page.locator('.rhythm-row [data-rh-del]').last().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    assert.strictEqual(await page.evaluate(() => QG.store.state.settings.editorial.rhythm.length), 1);
+  });
+
+  await step('banque d’idées : idée sans date, placée en un clic ; « ça a bien marché » et variante', async () => {
+    await page.goto(URL + '#/freya?onglet=reseaux');
+    const f = page.locator('[data-idea-form]');
+    await f.locator('[name=subject]').fill('Idée e2e');
+    await f.getByRole('button', { name: 'Ajouter' }).click();
+    await page.locator('.idea', { hasText: 'Idée e2e' }).waitFor();
+    let x = await page.evaluate(() => { const p = QG.store.state.posts.find((y) => y.subject === 'Idée e2e'); return { date: p.date, n: QG.store.postTasks(p.id).length }; });
+    assert.strictEqual(x.date, null); assert.strictEqual(x.n, 0);
+    await page.locator('.idea', { hasText: 'Idée e2e' }).getByRole('button', { name: 'Placer' }).click();
+    const d = page.getByRole('dialog');
+    await d.locator('[name=other]').fill('2027-01-20');
+    await d.getByRole('button', { name: 'Placer à cette date' }).click();
+    x = await page.evaluate(() => { const p = QG.store.state.posts.find((y) => y.subject === 'Idée e2e'); return { date: p.date, n: QG.store.postTasks(p.id).length }; });
+    assert.strictEqual(x.date, '2027-01-20'); assert.ok(x.n >= 2);
+    // Gagnant + variante (sur une publication passée)
+    const id = await page.evaluate(() => { const p = QG.store.normPost({ subject: 'Ancien post e2e', date: QG.U.addDays(QG.U.today(), -4) }); QG.store.state.posts.push(p); QG.store.commit(); return p.id; });
+    await page.locator(`.pub-row:has([data-id="${id}"]) .win-btn`).click();
+    await page.locator(`.pub-row:has([data-id="${id}"]) [data-action=post-variant]`).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+    const v = await page.evaluate((id) => QG.store.state.posts.filter((p) => p.variantOf === id).map((p) => p.date), id);
+    assert.strictEqual(JSON.stringify(v), '[null]');
+    await page.getByRole('button', { name: 'Consigne pour mon IA' }).click();
+    assert.ok((await page.locator('.prompt-box').inputValue()).includes('Ancien post e2e'));
+    await page.keyboard.press('Escape');
+  });
+
+  await step('mode de la semaine : bouton vacances (aller-retour), prévu à l’avance', async () => {
+    await page.goto(URL + '#/');
+    await page.locator('.hb-modes [data-mode=vacances]').click();
+    assert.strictEqual(await page.evaluate(() => QG.planner.weekMode(QG.store.state, QG.U.today(), 'moi')), 'vacances');
+    assert.strictEqual(await page.locator('.pc.is-suggested').count(), 0, 'pas de priorité suggérée en vacances');
+    await page.locator('.hb-modes [data-mode=normale]').click();
+    await page.evaluate(() => QG.actions['week-modes-next']());   // plus de bouton sur l'accueil : seul « Vacances » y reste
+    await page.getByRole('dialog').locator('.wm-chip.wm-chargee').first().click();
+    const k = await page.evaluate(() => QG.planner.weekMode(QG.store.state, QG.U.addDays(QG.U.today(), 7), 'moi'));
+    assert.strictEqual(k, 'chargee');
+    await page.keyboard.press('Escape');
+  });
+
+  let backupPath;
+  await step('export d’une sauvegarde', async () => {
+    await page.goto(URL + '#/reglages');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter une sauvegarde' }).click()]);
+    backupPath = path.join(dir, 'sauvegarde.json');
+    await dl.saveAs(backupPath);
+    const data = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
+    assert.strictEqual(data.format, 'mon-qg');
+    assert.ok(data.tasks.length > 10);
+  });
+
+  await step('suppression des données fictives, données réelles conservées', async () => {
+    await page.getByRole('button', { name: 'Supprimer toutes les données fictives' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Supprimer les exemples' }).click();
+    const r = await page.evaluate(() => ({ demo: QG.store.demoCount(), real: QG.store.state.projects.some((p) => p.name === 'Objectif test') }));
+    assert.strictEqual(r.demo, 0); assert.ok(r.real);
+  });
+
+  await step('restauration complète depuis la sauvegarde (avec aperçu)', async () => {
+    await page.locator('#import-file').setInputFiles(backupPath);
+    await page.getByRole('dialog').getByText('Aperçu de l’import').waitFor();
+    await page.getByRole('button', { name: 'Remplacer toutes mes données' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remplacer' }).click();
+    const demo = await page.evaluate(() => QG.store.demoCount());
+    assert.ok(demo > 0);
+    assert.ok(await page.evaluate(() => QG.store.snapshots().length >= 2));
+  });
+
+  await step('import d’un fichier « IA » : doublon décoché, erreur signalée', async () => {
+    const f = path.join(dir, 'ia.json');
+    fs.writeFileSync(f, JSON.stringify({ tasks: [{ titre: 'Objectif test étape', domaine: 'Famille' }, { titre: 'Étape une' }, { description: 'pas de titre' }] }));
+    await page.locator('#import-file').setInputFiles(f);
+    const d = page.getByRole('dialog');
+    await d.getByText('Doublon possible').waitFor();
+    await d.getByText('Erreur', { exact: true }).waitFor();
+    const before = await page.evaluate(() => QG.store.state.tasks.length);
+    await d.getByRole('button', { name: 'Ajouter les éléments cochés' }).click();
+    const after = await page.evaluate(() => QG.store.state.tasks.length);
+    assert.strictEqual(after, before + 1);
+  });
+
+  await step('bien-être : un clic sur un smiley, règles commencées puis terminées', async () => {
+    await page.goto(URL + '#/bienetre');
+    await page.getByRole('group', { name: /Comment s'est passée/ }).getByRole('button', { name: 'bien', exact: true }).click();
+    const mood = await page.evaluate(() => QG.store.state.wellbeing.moods.moi[QG.U.today()]);
+    assert.strictEqual(mood.score, 4);
+    await page.locator('.mood-note').fill('Belle journée');
+    await page.locator('.mood-note').press('Tab');
+    assert.strictEqual(await page.evaluate(() => QG.store.state.wellbeing.moods.moi[QG.U.today()].note), 'Belle journée');
+    await page.getByRole('button', { name: 'Mes règles ont commencé' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByText(/Jour 1 de tes règles/).waitFor();
+    await page.getByRole('button', { name: 'Mes règles sont terminées' }).first().click();
+    await page.getByText('Dernier jour noté : aujourd’hui.').waitFor();
+    assert.strictEqual(await page.getByRole('button', { name: 'Mes règles sont terminées' }).count(), 0);
+  });
+
+  await step('accueil : humeur notée d’un clic sur un smiley', async () => {
+    await page.goto(URL + '#/aujourdhui');
+    await page.evaluate(() => { const m = QG.store.state.wellbeing.moods.moi || {}; Object.keys(m).forEach((k) => delete m[k]); QG.store.commit(); });
+    const b = page.locator('.w-mood .face-b').nth(3);
+    const date = await b.getAttribute('data-date');
+    await b.click();
+    // Avant 17 h, la carte (« Et hier ? ») disparaît une fois notée : on vérifie l'enregistrement, pas l'affichage.
+    await page.waitForFunction((d) => (QG.store.state.wellbeing.moods.moi || {})[d], date);
+    assert.strictEqual(await page.evaluate((d) => QG.store.state.wellbeing.moods.moi[d].score, date), 4);
+  });
+
+  await step('jauge du jour : cocher une priorité fait avancer le compteur, bilan de la semaine', async () => {
+    await page.goto(URL + '#/aujourdhui');
+    const ring = page.locator('.hb-stats [data-action="week-review"] [data-count]');
+    const before = [Number(await ring.getAttribute('data-count'))];
+    await page.locator('.hc-book .pl-day.is-today .pl-task:not(.is-done) .pl-check').first().click();
+    await page.waitForFunction((n) => { const t = document.querySelector('.hb-stats [data-action="week-review"] [data-count]'); return t && Number(t.dataset.count) === n; }, before[0] + 1);
+    await page.locator('.hb-stats [data-action="week-review"]').click();
+    const modal = page.locator('.modal');
+    await modal.locator('.wk-headline').waitFor();
+    assert.ok(/bouclée|semaine/.test(await modal.locator('.wk-headline').textContent()));
+    await modal.locator('[data-wk]').first().click();
+    await modal.locator('.wk-range', { hasText: 'Du ' }).waitFor();
+    await page.keyboard.press('Escape');
+  });
+
+  await step('finances : synthèse cheval du mois (séances × tarif)', async () => {
+    await page.goto(URL + '#/finances');
+    await page.locator('.horse-card .horse-big').waitFor();
+    const r = await page.evaluate(() => QG.horse.month(QG.store.state, QG.U.today().slice(0, 7)));
+    const shown = await page.locator('.horse-big').textContent();
+    assert.ok(shown.replace(/\s/g, '').startsWith(String(r.total)), 'total affiché ' + shown + ' ≠ ' + r.total);
+    await page.locator('.horse-paid').click();
+    assert.ok(await page.evaluate(() => QG.store.state.settings.horse.paid[QG.U.today().slice(0, 7)] === true));
+  });
+
+  await step('chantiers : nouveau chantier, matériel, sessions du week-end et achat avant la session', async () => {
+    await page.goto(URL + '#/maison?onglet=chantiers');
+    await page.locator('.works-stats [data-action="chantier-new"]').click();
+    await page.locator('#ch-form [name=name]').waitFor(); await page.waitForTimeout(350);   // laisser la fenêtre placer le curseur avant de remplir
+    await page.fill('#ch-form [name=name]', 'Repeindre le couloir');
+    await page.fill('#ch-form [name=room]', 'Couloir');
+    await page.fill('#ch-form [name=budgetEst]', '300');
+    await page.fill('#ch-form [name=steps]', 'Poncer\nPeindre');
+    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await page.locator('.ch-d-title', { hasText: 'Repeindre le couloir' }).waitFor();
+    await page.fill('.mat-add [name=name]', 'Peinture'); await page.fill('.mat-add [name=qty]', '2'); await page.fill('.mat-add [name=price]', '39,90');
+    await page.locator('.mat-add button').click();
+    await page.locator('.mat-list li', { hasText: 'Peinture' }).waitFor();
+    await page.goto(URL + '#/maison?onglet=chantiers');
+    await page.locator('.works-setup [data-action="works-settings"]').click();
+    await page.check('#works-form [name=enabled]');
+    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await page.locator('.works-next .ws-day').waitFor();
+    await page.waitForFunction(() => { const p = QG.store.state.projects.find((x) => x.name === 'Repeindre le couloir'); return p && QG.store.state.tasks.some((t) => t.projectId === p.id && t.title === 'Poncer'); });
+    const pid = await page.evaluate(() => QG.store.state.projects.find((p) => p.name === 'Repeindre le couloir').id);
+    const stepId = await page.evaluate((id) => QG.store.state.tasks.find((t) => t.projectId === id && t.title === 'Poncer').id, pid);
+    await page.selectOption('[data-change="works-plan"]', stepId);
+    await page.locator('.works-next .ws-list li', { hasText: 'Peinture' }).waitFor();
+    await page.locator('[data-action="works-buytask"]').click();
+    const ok = await page.evaluate(() => {
+      const d = QG.works.sessions(QG.store.state, QG.U.today(), 1)[0];
+      return QG.recur.eventsOn(QG.store.state, d, 'conjoint').some((e) => e.works) && QG.store.state.tasks.some((t) => /^Acheter pour les travaux/.test(t.title) && /Peinture/.test(t.title));
+    });
+    assert.ok(ok, 'session dans l’agenda du conjoint et tâche d’achat créée');
+  });
+
+  await step('cuisine : recette, menu (sans onglet courses) ; finances : budget familial', async () => {
+    await page.goto(URL + '#/cuisine?onglet=recettes');
+    await page.locator('[data-action="recipe-new"]').click();
+    await page.fill('#recipe-form [name=name]', 'Crêpes test');
+    await page.fill('#recipe-form [name=servings]', '4');
+    await page.fill('#recipe-form [name=ingredients]', '250 g de farine\n4 oeufs\n50 cl de lait');
+    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await page.locator('.ch-d-title', { hasText: 'Crêpes test' }).waitFor();
+    const mon = await page.evaluate(() => QG.U.startOfWeek(QG.U.addDays(QG.U.today(), 21)));
+    await page.goto(URL + '#/cuisine?onglet=menus&semaine=' + mon);
+    await page.locator('.k-slot').first().click();
+    await page.fill('.modal [name=servings]', '8');
+    await page.locator('.k-pick-r', { hasText: 'Crêpes test' }).click();
+    await page.getByRole('button', { name: 'Enregistrer le repas' }).click();
+    await page.locator('.k-slot.is-set', { hasText: 'Crêpes test' }).waitFor();
+    assert.strictEqual(await page.locator('.space-tabs a, .seg', { hasText: 'Courses' }).count(), 0, 'plus d’onglet Courses');
+    await page.goto(URL + '#/finances');
+    await page.fill('[data-k="available"]', '1 240,50'); await page.press('[data-k="available"]', 'Tab');
+    await page.waitForFunction(() => QG.store.state.finance.family.available === 1240.5 && !!QG.store.state.finance.family.updatedAt);
+    await page.locator('.fin-upd', { hasText: 'mis à jour le' }).waitFor();
+  });
+
+  await step('thème sombre lisible puis retour au clair', async () => {
+    await page.goto(URL + '#/reglages');
+    await page.getByText('Sombre', { exact: true }).click();
+    assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), 'sombre');
+    await page.goto(URL + '#/aujourdhui');
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'theme-sombre.png') });
+    await page.goto(URL + '#/reglages');
+    await page.getByText('Clair (recommandé)').click();
+    assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.theme), 'clair');
+  });
+
+  await ctx.close();
+
+  await step('mobile : navigation basse, menu « Plus », fiche en bas d’écran', async () => {
+    const m = await open({ width: 360, height: 780 });
+    await m.page.getByRole('button', { name: 'Autres espaces' }).click();
+    await m.page.getByRole('dialog').getByRole('link', { name: 'Réglages' }).click();
+    await m.page.getByRole('heading', { name: 'Réglages' }).waitFor();
+    const overflow = await m.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    assert.ok(!overflow, 'débordement horizontal sur mobile');
+    for (const v of ['aujourdhui', 'taches', 'agenda', 'objectifs', 'freya']) {
+      await m.page.goto(URL + '#/' + v); await m.page.waitForTimeout(150);
+      assert.ok(!(await m.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'débordement sur ' + v);
+    }
+    await m.ctx.close();
+  });
+
+  console.log(errors.length ? '\nErreurs JavaScript :\n' + errors.join('\n') : '\nAucune erreur JavaScript.');
+  console.log(`${passed} réussi(s), ${failed} échoué(s)`);
+  fs.rmSync(dir, { recursive: true, force: true });
+  process.exit(failed || errors.length ? 1 : 0);
+})();

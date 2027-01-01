@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lire mon budget Google Sheets · Mon QG</title>
+<style>
+  body { margin: 0; background: #F8F3F8; color: #261D30; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 500; }
+  h1 { font-size: 2.2rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.5rem; margin: 2.5rem 0 .75rem; }
+  .eyebrow { color: #89669E; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; margin: 0; }
+  pre { background: #fff; border-radius: 16px; padding: 1.1rem 1.25rem; overflow-x: auto; font-size: .86rem; line-height: 1.5; box-shadow: 0 8px 28px rgba(80,54,94,.07); white-space: pre-wrap; }
+  code { background: #EFE4F4; padding: .05em .35em; border-radius: 6px; font-size: .9em; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 16px; overflow: hidden; font-size: .92rem; }
+  th, td { text-align: left; padding: .55rem .8rem; border-top: 1px solid #EDE3F0; vertical-align: top; }
+  th { background: #F5EEF7; }
+  .tip { background: #F5EEF7; border-radius: 14px; padding: .9rem 1.1rem; margin: 1rem 0; }
+  button { font: inherit; font-weight: 600; background: #50365E; color: #fff; border: 0; border-radius: 999px; padding: .5rem 1rem; cursor: pointer; }
+  ol li { margin: .45rem 0; }
+</style>
+</head>
+<body><main>
+<p class="eyebrow">Mon QG · Finances</p>
+<h1>Lire mon budget Google Sheets</h1>
+<p>Mon QG va lire tout seul tes chiffres clés (reste disponible, épargne, courses, factures) dans ton Google Sheets. <strong>Ton fichier reste privé</strong> : un petit script ne renvoie que l’onglet « Mon QG », et seulement avec ta clé secrète. Compte 10 minutes, une seule fois.</p>
+
+<h2>1. Coller le script dans ton fichier</h2>
+<ol>
+  <li>Ouvre ton Google Sheets de budget sur ton ordinateur.</li>
+  <li>Menu <strong>Extensions › Apps Script</strong>. Un nouvel onglet s’ouvre avec un fichier <code>Code.gs</code>.</li>
+  <li>Efface tout ce qu’il contient, colle le code en bas de cette page (bouton « Copier »), puis clique sur l’icône disquette (Enregistrer).</li>
+</ol>
+
+<h2>2. L’installer (une seule fois)</h2>
+<ol>
+  <li>En haut, vérifie que la fonction choisie est <strong>installer</strong>, puis clique sur <strong>▶ Exécuter</strong>.</li>
+  <li>Google demande une autorisation : <em>Examiner les autorisations</em> › ton compte. S’il affiche « Google n’a pas validé cette application », clique sur <em>Paramètres avancés</em> › <em>Accéder à Mon QG (non sécurisé)</em> › <em>Autoriser</em>. C’est normal : c’est ton propre script, que Google n’a pas relu.</li>
+  <li>Retourne dans ton fichier : un onglet <strong>« Mon QG »</strong> est apparu, avec ta clé en B2.</li>
+</ol>
+
+<h2>3. Relier tes chiffres</h2>
+<p>Dans l’onglet « Mon QG », colonne B, en face de chaque ligne : tape <code>=</code>, va cliquer sur la cellule de ton budget qui contient ce chiffre, puis Entrée. Exemple : <code>=Décembre!F24</code>. Le chiffre se mettra à jour tout seul avec ton budget.</p>
+<ul>
+  <li>B4 : reste disponible · B5 : épargne · B6 : budget courses du mois · B7 : courses déjà dépensées.</li>
+  <li>À partir de la ligne 10 : tes factures à venir (libellé, montant, date), une par ligne. Tu peux aussi les relier par des formules.</li>
+  <li>Une case vide = Mon QG garde ta saisie manuelle pour ce chiffre.</li>
+</ul>
+<p class="tip">Chaque mois tu changes d’onglet ? Dis-le-moi : on adaptera les formules (par exemple lire automatiquement l’onglet du mois en cours).</p>
+
+<h2>4. Le publier pour Mon QG</h2>
+<ol>
+  <li>Dans Apps Script : bouton bleu <strong>Déployer › Nouveau déploiement</strong>.</li>
+  <li>Roue dentée à côté de « Sélectionner le type » › <strong>Application Web</strong>.</li>
+  <li><strong>Exécuter en tant que : moi</strong>. <strong>Qui peut accéder : Tout le monde</strong>. Puis <em>Déployer</em>.</li>
+  <li>Copie l’<strong>URL de l’application Web</strong> (elle finit par <code>/exec</code>).</li>
+</ol>
+<p class="tip"><strong>Pourquoi « Tout le monde » ?</strong> Pour que Mon QG puisse lire sans te demander de te reconnecter à Google. La protection, c’est la clé : sans elle, le script répond « Clé incorrecte ». Et même avec la clé, seul l’onglet « Mon QG » est renvoyé, jamais le reste du fichier. Ne partage ni l’adresse ni la clé.</p>
+
+<h2>5. Dans Mon QG</h2>
+<ol>
+  <li><strong>Finances</strong> › bas de la carte « Budget familial » › <em>Lien vers mon Google Sheets</em>.</li>
+  <li>Colle l’adresse <code>/exec</code> et la clé (B2), puis <strong>Enregistrer et lire</strong>.</li>
+  <li>Les chiffres s’affichent avec « Lu dans ton Google Sheets le… ». Ils sont relus à chaque ouverture de Mon QG.</li>
+</ol>
+
+<h2>Couper l’accès</h2>
+<p>Apps Script › <em>Déployer › Gérer les déploiements</em> › <em>Archiver</em>. Pour changer de clé : efface la propriété <code>CLE</code> (Paramètres du projet › Propriétés du script), relance <strong>installer</strong>, puis recolle la nouvelle clé dans Mon QG.</p>
+<p>Si tu modifies le script plus tard : <em>Déployer › Gérer les déploiements</em> › crayon › <em>Version : Nouvelle version</em> (l’adresse reste la même).</p>
+
+<h2>Le code à coller</h2>
+<p><button onclick="navigator.clipboard.writeText(document.getElementById('gs').textContent).then(()=>this.textContent='Copié ✓')">Copier le code</button></p>
+<pre><code id="gs">/**
+ * Mon QG — lecture privée du budget familial (Google Apps Script).
+ * À coller dans ton Google Sheets : Extensions › Apps Script. Rien à modifier dans ce code.
+ *
+ * 1. Lance une fois la fonction « installer » (bouton ▶ Exécuter) et accepte l&#x27;autorisation.
+ *    Elle crée l&#x27;onglet « Mon QG » et une clé secrète.
+ * 2. Dans l&#x27;onglet « Mon QG », colonne B : tape « = » puis clique sur la cellule de ton budget qui contient le chiffre.
+ * 3. Déployer › Nouveau déploiement › Application Web : « Exécuter en tant que : moi », « Accès : tout le monde ».
+ * 4. Copie l&#x27;adresse qui finit par /exec et la clé (cellule B2) dans Mon QG › Finances.
+ *
+ * Ce script ne renvoie QUE les cases de l&#x27;onglet « Mon QG », et seulement si la bonne clé est donnée.
+ * Le reste du fichier n&#x27;est jamais envoyé. Pour couper l&#x27;accès : Déployer › Gérer les déploiements › Archiver.
+ */
+var ONGLET = &#x27;Mon QG&#x27;;
+var LIGNES = [
+  [&#x27;Reste disponible&#x27;, &#x27;available&#x27;],
+  [&#x27;Épargne&#x27;, &#x27;savings&#x27;],
+  [&#x27;Budget courses du mois&#x27;, &#x27;groceriesBudget&#x27;],
+  [&#x27;Courses déjà dépensées&#x27;, &#x27;groceriesSpent&#x27;]
+];
+var DEBUT_FACTURES = 10; // ligne où commence la liste des factures (libellé | montant | date)
+
+function installer() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(ONGLET) || ss.insertSheet(ONGLET);
+  var props = PropertiesService.getScriptProperties();
+  var cle = props.getProperty(&#x27;CLE&#x27;) || Utilities.getUuid().replace(/-/g, &#x27;&#x27;);
+  props.setProperty(&#x27;CLE&#x27;, cle);
+  sh.getRange(&#x27;A1:C1&#x27;).setValues([[&#x27;Mon QG lit uniquement cet onglet&#x27;, &#x27;&#x27;, &#x27;&#x27;]]).setFontWeight(&#x27;bold&#x27;);
+  sh.getRange(&#x27;A2:B2&#x27;).setValues([[&#x27;Clé pour Mon QG (à copier)&#x27;, cle]]);
+  LIGNES.forEach(function (l, i) {
+    var r = sh.getRange(4 + i, 1); r.setValue(l[0]);
+    if (!sh.getRange(4 + i, 2).getFormula() &amp;&amp; sh.getRange(4 + i, 2).getValue() === &#x27;&#x27;) sh.getRange(4 + i, 2).setNote(&#x27;Tape = puis clique sur la cellule de ton budget&#x27;);
+  });
+  sh.getRange(DEBUT_FACTURES - 1, 1, 1, 3).setValues([[&#x27;Factures à venir : libellé&#x27;, &#x27;Montant&#x27;, &#x27;Date&#x27;]]).setFontWeight(&#x27;bold&#x27;);
+  sh.autoResizeColumn(1);
+  return cle;
+}
+
+function doGet(e) {
+  var cle = PropertiesService.getScriptProperties().getProperty(&#x27;CLE&#x27;);
+  if (!cle || !e || !e.parameter || e.parameter.k !== cle) return json({ erreur: &#x27;Clé incorrecte&#x27; });
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ONGLET);
+  if (!sh) return json({ erreur: &#x27;Onglet « Mon QG » introuvable : relance « installer ».&#x27; });
+  var out = { version: 1, lu: new Date().toISOString(), factures: [] };
+  LIGNES.forEach(function (l, i) { var v = sh.getRange(4 + i, 2).getValue(); out[l[1]] = typeof v === &#x27;number&#x27; ? v : (v === &#x27;&#x27; ? null : Number(String(v).replace(/\s|€/g, &#x27;&#x27;).replace(&#x27;,&#x27;, &#x27;.&#x27;)) || null); });
+  var n = Math.max(0, sh.getLastRow() - DEBUT_FACTURES + 1);
+  if (n) sh.getRange(DEBUT_FACTURES, 1, n, 3).getValues().forEach(function (r) {
+    if (!r[0]) return;
+    var d = r[2] instanceof Date ? Utilities.formatDate(r[2], &#x27;Europe/Paris&#x27;, &#x27;yyyy-MM-dd&#x27;) : &#x27;&#x27;;
+    out.factures.push({ libelle: String(r[0]), montant: typeof r[1] === &#x27;number&#x27; ? r[1] : Number(String(r[1]).replace(/\s|€/g, &#x27;&#x27;).replace(&#x27;,&#x27;, &#x27;.&#x27;)) || 0, date: d });
+  });
+  return json(out);
+}
+
+function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+</code></pre>
+</main></body></html>
