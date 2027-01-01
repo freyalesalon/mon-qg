@@ -144,7 +144,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `finance` et `settings.horse` ne sont plus partagés (`RETIRED`) : copie privée enregistrée chez la personne `moi`, puis fiche retirée de l'espace commun ; effacés des appareils des autres membres. `js/sheet-feed.js` supprimé.
 - `S.fixPeople` : une fiche par personne, données rattachées (`S.remapIds`). Un envoi d'une ancienne version qui rajoute des doublons est nettoyé sans être renvoyé.
 - Chantiers : `S.goals()` les exclut des objectifs, `S.isWorksTask()` exclut leurs étapes et achats du ménage. Un objectif du domaine Maison créé depuis Objectifs reste un objectif (`chantier: null`).
-- `index.html` : les fichiers portent `?v=3.29`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
+- `index.html` : les fichiers portent `?v=3.29.1`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
 
 ## v3.23 — Horaires partagés, prénoms, cuisine
 
@@ -197,3 +197,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 
 - Synchronisation : `tasks`, `events`, `projects` et `kitchen` sont fusionnés élément par élément (`Y.merge3`), avec les empreintes de la dernière version en ligne connue (`monqg:sync:base:<uid>`). L'envoi passe par une transaction : si la partie a changé en ligne, on fusionne puis on renvoie. Test : `tests/firebase/simultane-e2e.js`.
 - Palette des rendez-vous plus franche ; `ui.vivid` convertit les anciennes teintes à l'affichage.
+
+## v3.29.1
+
+- Import Instagram : lecture directe du format actuel (`label_values`, intitulés français), vérifiée sur un vrai export. L’ancien lecteur reste en secours.

@@ -14,8 +14,8 @@
   // Les exports JSON écrivent parfois les accents octet par octet (« Ã© ») : on les remet en place.
   I.fix = (s) => { s = String(s == null ? '' : s); if (!/[\u0080-\u00ff]/.test(s) || /[^\u0000-\u00ff]/.test(s)) return s; try { return decodeURIComponent(s.replace(/[\s\S]/g, (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'))); } catch (e) { return s; } };
   const IS = {
-    user: /^(username|user ?name|nom d.utilisateur|identifiant)$/i, owner: /^(owner|propri[ée]taire|auteur|author)$/i,
-    cap: /^(caption|l[ée]gende|description|title|titre)$/i, name: /^(name|nom)$/i
+    user: /^(username|user ?name|nom d.utilisateur|identifiant|nom de profil|profile ?name)$/i, owner: /^(owner|propri[ée]taire|auteur|author)$/i,
+    cap: /^(caption|l[ée]gende|description|title|titre)$/i, capOnly: /^(caption|l[ée]gende)$/i, name: /^(name|nom)$/i
   };
   const handle = (s) => { s = String(s || '').trim().replace(/^@/, ''); return /^[a-z0-9_.]{2,30}$/i.test(s) ? s : ''; };
   const short = (s) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 160 ? s.slice(0, 159) + '…' : s; };
@@ -40,7 +40,26 @@
     const t = (l.find((y) => y.n > 1.2e9 && y.n < 4e9) || {}).n;
     return { c: u.c, k: u.k, by, t: short(cap), col: col || '', at: t ? t * 1000 : 0 };
   };
+  // Format actuel (vérifié sur un vrai export de 2027) : chaque post a sa ligne « URL », sa légende et son propriétaire.
+  // On lit ces lignes-là seulement : hashtags et liens cités dans la légende ne comptent ni comme compte, ni comme post, ni comme collection.
+  const rows = (x) => (x && (Array.isArray(x.label_values) ? x.label_values : Array.isArray(x.dict) ? x.dict : null)) || [];
+  const row = (x, rx) => { const y = rows(x).find((z) => z && typeof z.value === 'string' && rx.test(I.fix(z.label || ''))); return y ? I.fix(y.value) : ''; };
+  const modern = (x, col) => {
+    const u = I.parseUrl(row(x, /^(url|lien|link)$/i)); if (!u) return null;
+    const own = leaves(rows(x).filter((z) => z && IS.owner.test(I.fix(z.title || '')))).filter((y) => y.v && !/^https?:/i.test(y.v));
+    const by = handle((own.find((y) => IS.user.test(y.label)) || {}).v) || handle((own.find((y) => IS.name.test(y.label)) || {}).v);
+    return { c: u.c, k: u.k, by, t: short(row(x, IS.capOnly) || row(x, IS.cap)), col: col || '', at: x.timestamp > 1.2e9 ? x.timestamp * 1000 : 0 };
+  };
+  const fromModern = (data) => {
+    const out = []; if (!Array.isArray(data)) return out;
+    data.forEach((x) => {
+      const r = modern(x, ''); if (r) { out.push(r); return; }
+      const name = row(x, IS.name).trim(); rows(x).forEach((z) => (Array.isArray(z && z.dict) ? z.dict : []).forEach((y) => { const q = modern(y, name); if (q) out.push(q); }));
+    });
+    return out;
+  };
   I.fromJson = (data, isCol) => {
+    const m = fromModern(data); if (m.length) return m;
     const out = [];
     const ownName = (x) => { const l = leaves(x).filter((y) => y.v && !/^https?:/i.test(y.v)); return ((l.find((y) => IS.name.test(y.label) && !IS.owner.test(y.group)) || {}).v || (typeof x.title === 'string' && !x.dict && I.fix(x.title)) || '').trim(); };   // le titre vaut parfois juste « Collection »
     const walk = (x, col) => {

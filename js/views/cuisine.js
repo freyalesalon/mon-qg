@@ -59,7 +59,7 @@
         } }]),
       onMount: (m) => {
         const q = m.querySelector('.k-search'); const serv = m.querySelector('[name=servings]');
-        if (q) { q.addEventListener('input', () => { const n = U.norm(q.value); m.querySelectorAll('.k-pick-r').forEach((b) => { b.hidden = n && !b.dataset.q.includes(n); }); }); setTimeout(() => q.focus(), 30); }
+        if (q) { q.addEventListener('input', () => { const n = U.norm(q.value); m.querySelectorAll('.k-pick-r').forEach((b) => { b.hidden = n && !b.dataset.q.includes(n); }); }); }   // le curseur est placé par ui.modal, sans le reprendre à qui écrit déjà
         m.querySelectorAll('.k-pick-r').forEach((b) => b.addEventListener('click', () => { const on = !b.classList.contains('is-on'); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); }));
         const lo = m.querySelector('[name=leftover]'); if (lo) lo.addEventListener('change', () => { if (!lo.value) return; const [fd, fs] = lo.value.split('|'); save({ type: 'leftover', fromDate: fd, fromSlot: fs }); });
         m.querySelector('.k-freeform').addEventListener('submit', (e) => { e.preventDefault(); const v = m.querySelector('.k-freeform [name=label]').value.trim(); if (v) save({ type: 'free', label: v }); });

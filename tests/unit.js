@@ -1145,5 +1145,12 @@ test('fusion à trois : ajouts des deux côtés, suppressions respectées, modif
   const k0 = { recipes: [x('r')], menus: { j: { midi: 1 } }, shopping: {}, prefs: { p: 1 } }; const k = Y.merge3('kitchen', { recipes: [x('r'), x('s')], menus: { j: { midi: 1, diner: 2 } }, shopping: {}, prefs: { p: 1 } }, { recipes: [x('r'), x('t')], menus: { j: { midi: 3 } }, shopping: {}, prefs: { p: 2 } }, Y.baseOf('kitchen', k0), false).value;
   assert.strictEqual(k.recipes.map((y) => y.id).sort().join(), 'r,s,t'); assert.strictEqual(JSON.stringify([k.menus.j.midi, k.menus.j.diner, k.prefs.p]), '[3,2,2]');
 });
+test('posts Instagram : vrai format français, compte et collection justes malgré hashtags et liens cités', () => {
+  const { QG } = load(NOW); const I = QG.insta; const url = (c) => ({ label: 'URL', value: `https://www.instagram.com/reel/${c}/` });
+  const post = (c, cap) => [url(c), { label: 'LÃ©gende', value: cap }, { label: 'Titre', value: '' }, { dict: [{ dict: [{ label: 'Nom', value: 'nailart' }], title: '' }], title: 'Hashtags' }, { dict: [{ dict: [{ label: 'URL', value: '' }, { label: 'Nom', value: 'Studio Test' }, { label: 'Nom de profil', value: 'studio.test' }], title: '' }], title: 'PropriÃ©taire' }];
+  const l = I.parse('saved_posts.json', JSON.stringify([{ timestamp: 1700000000, media: [], label_values: post('AAAAA1', 'Voir https://www.instagram.com/p/ZZZZZ9/') }]));
+  const c = I.parse('saved_collections.json', JSON.stringify([{ timestamp: 1, label_values: [{ label: 'Nom', value: 'Halloween' }, { label: 'Type', value: 'x' }, { title: 'Contenu multimÃ©dia', dict: [{ dict: post('AAAAA1', 'a'), title: '' }, { dict: post('BBBBB2', 'b'), title: '' }] }] }]));
+  const r = I.join([l, c]); assert.strictEqual(r.map((x) => [x.c, x.by, x.col, x.at].join(':')).sort().join(), 'AAAAA1:studio.test:Halloween:1700000000000,BBBBB2:studio.test:Halloween:0'); assert.ok(r[0].t.startsWith('Voir'));
+});
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);
