@@ -10,35 +10,59 @@
   K.normRecipe = (r) => Object.assign({ id: U.uid('r'), name: 'Recette', category: 'Plat', servings: 4, prepMin: null, cookMin: null,
     ingredients: [], steps: '', tags: [], notes: [], prepAhead: null, favorite: false, demo: false, createdAt: new Date().toISOString() }, r);
 
-  // ---------- Rangement du livre : par repas ou par ingrédient principal ----------
-  K.MEALS = ['Petit-déjeuner', 'Midi et soir', 'Goûter et dessert', 'Sauces et boissons'];
-  K.mealOf = (r) => { const c = U.norm(r.category);
-    return /petit dej|brunch/.test(c) ? K.MEALS[0] : /dessert|gouter|gateau|biscuit|patisserie|sucre/.test(c) ? K.MEALS[2] : /sauce|boisson|cocktail|sirop|condiment/.test(c) ? K.MEALS[3] : K.MEALS[1]; };
+  // ---------- Rangement du livre : six rayons, puis des sous-groupes ----------
+  K.MEALS = ['Petit-déjeuner', 'Entrées et apéro', 'Salades et soupes', 'Plats', 'Goûters et desserts', 'Sauces et boissons'];
+  const SWEET = /\b(cookies?|tiramisu|brownies?|blondies?|pancakes?|gaufres?|cheesecake|cinnamon rolls?|panna cotta|riz au lait|mousse au chocolat|banana bread|financiers?|madeleines?|donuts?|twix|(gateau|cake|fondant|moelleux|tarte|creme dessert) (au|aux|a la|a l)? ?(chocolat|citron|pommes?|yaourt|vanille|cafe|carottes?|poires?|fraises?|framboises?|myrtilles?|caramel))\b/;
+  // La catégorie peut venir d'un import ou être écrite librement : on la ramène à un seul rayon.
+  K.mealOf = (r) => { const c = U.norm(r.category); const n = U.norm(String(r.name).replace(/œ/gi, 'oe'));
+    if (/petit dej|brunch/.test(c)) return K.MEALS[0];
+    if (/dessert|gouter|gateau|biscuit|patisserie|sucre|viennoiserie/.test(c)) return K.MEALS[4];
+    if (/sauce|boisson|cocktail|sirop|condiment/.test(c)) return K.MEALS[5];
+    if (/entree|aperi|apero|tapas/.test(c)) return K.MEALS[1];
+    if (/salade|soupe|veloute/.test(c)) return K.MEALS[2];
+    if (r.catSet) return K.MEALS[3];
+    // Rangée dans « Plat » faute de mieux : le nom tranche.
+    return SWEET.test(n) && !/pommes? de terre|sale/.test(n) ? K.MEALS[4] : /^(salade|soupe|veloute)\b/.test(n) ? K.MEALS[2] : K.MEALS[3]; };
   // Dans l'ordre de priorité : la viande ou le poisson l'emporte sur l'accompagnement.
   const MAINS = [
     ['Poulet et volaille', /\b(poulets?|dindes?|dindonneau|canards?|volailles?|pintades?|magrets?|coquelets?)\b/],
-    ['Bœuf et veau', /\b(boeufs?|veau|steaks?|bavettes?|paleron|entrecotes?|rumsteck|bolognaise|viande hachee)\b/],
-    ['Porc et charcuterie', /\b(porcs?|lardons?|jambons?|saucisses?|chorizo|bacon|pancetta|guanciale|travers|merguez|chipolatas?)\b/],
-    ['Agneau', /\b(agneau|mouton|gigot)\b/],
-    ['Poisson et fruits de mer', /\b(poissons?|saumons?|thon|cabillaud|colin|lieu noir|truites?|sardines?|maquereaux?|crevettes?|gambas|moules|saint jacques|calamars?|surimi|crabe|merlu|dorades?)\b/],
+    ['Viandes', /\b(boeufs?|veau|steaks?|bavettes?|paleron|entrecotes?|rumsteck|bolognaise|viande hachee|porcs?|lardons?|jambons?|saucisses?|chorizo|bacon|pancetta|guanciale|travers|merguez|chipolatas?|agneau|mouton|gigot)\b/],
+    ['Poissons', /\b(poissons?|saumons?|thon|cabillaud|colin|lieu noir|truites?|sardines?|maquereaux?|crevettes?|gambas|moules|saint jacques|calamars?|surimi|crabe|merlu|dorades?)\b/],
     ['Pâtes', /\b(pates|spaghettis?|tagliatelles?|pennes?|fusillis?|macaronis?|coquillettes?|lasagnes?|gnocchis?|raviolis?|nouilles?|ramens?|linguines?|torsades|farfalles?)\b/],
-    ['Riz, semoule et céréales', /\b(riz|risotto|semoule|couscous|boulgour|quinoa|polenta|ble|epeautre)\b/],
+    ['Riz et céréales', /\b(riz|risotto|semoule|couscous|boulgour|quinoa|polenta|ble|epeautre)\b/],
     ['Pommes de terre', /\b(pommes? de terre|patates?|frites|puree|grenailles?)\b/],
-    ['Légumes secs', /\b(lentilles?|pois chiches?|pois casses|haricots? (rouges?|blancs?|noirs?)|houmous|falafels?)\b/],
-    ['Œufs', /\b(oeufs?|omelettes?)\b/],
-    ['Légumes', /\b(legumes?|courgettes?|aubergines?|carottes?|poireaux?|potirons?|potimarrons?|courges?|butternut|brocolis?|choux?|epinards?|champignons?|tomates?|poivrons?|endives?|haricots verts|petits pois|betteraves?|navets?|fenouil|asperges?|concombres?|salades?|oignons?)\b/],
-    ['Fromage', /\b(fromages?|chevre|mozzarella|feta|reblochon|comte|raclette|camembert|burrata|halloumi)\b/]
+    ['Légumes, œufs et fromage', /\b(lentilles?|pois chiches?|pois casses|haricots? (rouges?|blancs?|noirs?)|houmous|falafels?|oeufs?|omelettes?|legumes?|courgettes?|aubergines?|carottes?|poireaux?|potirons?|potimarrons?|courges?|butternut|brocolis?|choux?|epinards?|champignons?|tomates?|poivrons?|endives?|haricots verts|petits pois|betteraves?|navets?|fenouil|asperges?|concombres?|salades?|oignons?|fromages?|chevre|mozzarella|feta|reblochon|comte|raclette|camembert|burrata|halloumi)\b/]
   ];
   K.MAINS = MAINS.map((m) => m[0]).concat('Autre');
   // « bouillon de poule », « sauce poisson » ou « pâte de curry » ne font pas le plat.
   const aside = (s) => U.norm(String(s).replace(/œ/gi, 'oe')).replace(/\b(bouillons?|fonds?|cubes?|sauces?|vinaigres?|farines?|fecules?|graisses?) (de |d )?(poules?|volailles?|poulets?|boeufs?|veau|legumes?|poissons?|riz|ble|pommes? de terre|canards?|porc|tomates?|huitres?)\b/g, ' ').replace(/\bpates? (de|a|brisees?|feuilletees?|sablees?) ?/g, ' ');
   K.mainAuto = (r) => {
-    if (K.mealOf(r) !== K.MEALS[1]) return '';
+    if (K.mealOf(r) !== K.MEALS[3]) return '';
     const hit = (t) => (MAINS.find((m) => m[1].test(t)) || [])[0];
     return hit(aside(r.name)) || hit((r.ingredients || []).map((i) => aside(i.name)).join(' , ')) || 'Autre';
   };
-  // Le choix fait à la main passe toujours devant.
-  K.mainOf = (r) => r.main || K.mainAuto(r);
+  // Le choix fait à la main passe devant ; les intitulés de la v3.30 sont repris.
+  const OLD = { 'Bœuf et veau': 'Viandes', 'Porc et charcuterie': 'Viandes', Agneau: 'Viandes', 'Poisson et fruits de mer': 'Poissons', 'Riz, semoule et céréales': 'Riz et céréales', 'Légumes secs': 'Légumes, œufs et fromage', 'Œufs': 'Légumes, œufs et fromage', 'Légumes': 'Légumes, œufs et fromage', 'Fromage': 'Légumes, œufs et fromage' };
+  K.mainOf = (r) => (K.mealOf(r) === K.MEALS[3] ? OLD[r.main] || r.main || K.mainAuto(r) : '');
+  const SWEETS = [
+    ['Crèmes et desserts frais', /\b(tiramisu|mousses?|cremes?|riz au lait|flans?|panna cotta|glaces?|sorbets?|verrines?|yaourts?$|ile flottante|salade de fruits|compotes?)\b/],
+    ['Cookies et biscuits', /\b(cookies?|biscuits?|sables?|barres?|twix|granola|financiers?|madeleines?|macarons?)\b/],
+    ['Brioches, gaufres et crêpes', /\b(brioches?|gaufres?|crepes?|pancakes?|rolls?|beignets?|donuts?|churros|pain perdu)\b/],
+    ['Gâteaux et tartes', /\b(gateaux?|cakes?|tartes?|tartelettes?|muffins?|brownies?|blondies?|buches?|bread|moelleux|fondants?|cheesecake|crumbles?|clafoutis|quatre quarts|galettes?|charlottes?|cupcakes?|eclairs?)\b/]
+  ];
+  K.SWEETS = SWEETS.map((x) => x[0]).concat('Autres douceurs');
+  // Sous-groupe à l'intérieur du rayon ('' = pas de sous-groupe).
+  K.subOf = (r) => { const m = K.mealOf(r); const n = U.norm(r.name);
+    if (m === K.MEALS[3]) return K.mainOf(r);
+    if (m === K.MEALS[4]) return /^(cake|gateau|tarte|muffins?)\b/.test(n) ? 'Gâteaux et tartes' : (SWEETS.find((x) => x[1].test(n)) || ['Autres douceurs'])[0];
+    if (m === K.MEALS[2]) return /soupe|veloute|potage|bouillon/.test(U.norm(r.category) + ' ' + n) && !/salade/.test(U.norm(r.category)) ? 'Soupes' : 'Salades';
+    if (m === K.MEALS[5]) return /boisson|cocktail|sirop|smoothie|the\b|cafe/.test(U.norm(r.category)) ? 'Boissons' : 'Sauces';
+    return ''; };
+  K.subOrder = (m) => (m === K.MEALS[3] ? K.MAINS : m === K.MEALS[4] ? K.SWEETS : m === K.MEALS[2] ? ['Salades', 'Soupes'] : m === K.MEALS[5] ? ['Sauces', 'Boissons'] : ['']);
+  // Choix proposés dans la fiche : [valeur enregistrée, libellé].
+  K.CAT_CHOICES = [['Plat', 'Plat'], ['Entrée', 'Entrée ou apéro'], ['Salade', 'Salade'], ['Soupe', 'Soupe'], ['Dessert', 'Goûter ou dessert'], ['Petit-déjeuner', 'Petit-déjeuner'], ['Sauce', 'Sauce'], ['Boisson', 'Boisson']];
+  K.catOf = (r) => { const m = K.MEALS.indexOf(K.mealOf(r)); return m === 0 ? 'Petit-déjeuner' : m === 1 ? 'Entrée' : m === 4 ? 'Dessert' : m === 3 ? 'Plat' : K.subOf(r).replace(/s$/, ''); };
+  K.catLabel = (r) => K.CAT_CHOICES.find((c) => c[0] === K.catOf(r))[1];
 
   // ---------- Ingrédients ----------
   const UNITS = [

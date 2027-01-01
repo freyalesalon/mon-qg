@@ -95,6 +95,7 @@ const APP = 'file:///home/user/mon-qg/index.html';
   if (process.argv[2]) await moi.locator('.drum-card').screenshot({ path: process.argv[2] + '/batterie.png' });
   // Vacances scolaires : réglage de la carte par le conjoint, reçu par moi ; case de la fiche, avec zone obligatoire
   await conjoint.goto(APP + '#/batterie?bmois=2027-02'); await conjoint.locator('[data-change=drum-hol]').selectOption('A'); await moi.waitForFunction(() => ((QG.store.event('batterie').recurrence || {}).hol || {}).zone === 'A', null, { timeout: 15000 });
+  const idees = (p) => p.evaluate(() => QG.store.state.tasks.filter((t) => t.id === 't-idees-posts').length); assert.deepStrictEqual([await idees(moi), await idees(conjoint)], [1, 0]);
   const fev = (p) => p.evaluate(() => QG.drums.month(QG.store.state, '2027-02').list.map((x) => x.date)); assert.ok(!(await fev(moi)).includes('2027-02-15')); assert.deepStrictEqual(await fev(moi), await fev(conjoint));
   if (process.argv[2]) { await conjoint.waitForTimeout(3500); await conjoint.screenshot({ path: process.argv[2] + '/hol-m.png', fullPage: true }); }
   await moi.evaluate(() => QG.eventEditor.open(null, { date: '2027-02-08' })); const md = moi.locator('.modal'); const ok = md.getByRole('button', { name: 'Enregistrer', exact: true });

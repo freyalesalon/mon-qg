@@ -115,5 +115,19 @@
     });
   };
 
+  // Tâche qui revient toutes les 4 semaines, créée une seule fois sur le compte principal. Supprimée ou modifiée, elle n'est pas recréée.
+  E.ensureIdeasTask = () => {
+    const S = QG.store, st = S.state, c = st.settings.editorial, Y = QG.sync;
+    if (c.ideasTask || S.readOnly || (Y && Y.inFoyer() && Y.myRole() !== 'moi')) return;
+    c.ideasTask = true;
+    if (!st.tasks.some((t) => t.status !== 'terminee' && /idees? de (posts?|contenus?)/.test(U.norm(t.title)))) {
+      let d = U.addDays(U.today(), 21); while (U.weekday(d) !== c.checkWeekday) d = U.addDays(d, 1);
+      st.tasks.unshift(S.normTask({ id: 't-idees-posts', title: 'Renouveler mes idées de posts', domainId: 'freya-reseaux', size: 'moyenne', plannedDate: d,
+        description: 'Dans Les réseaux › Banque d’idées.', recurrence: { freq: 'weekly', interval: 4, weekdays: [c.checkWeekday] },
+        subtasks: ['Retirer les idées qui ne me parlent plus', 'Relancer ce qui a bien marché, sous un autre angle', 'Remonter à une dizaine d’idées d’avance'].map((title) => ({ id: U.uid('s'), title, done: false })) }));
+    }
+    S.commit();
+  };
+
   QG.editorial = E;
 })(window.QG);

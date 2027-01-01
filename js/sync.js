@@ -350,7 +350,7 @@
       set({ state: 'ok', lastAt: new Date().toISOString(), message: '' });
       if (kind === 'f') retireShared(docs);
       if (QG.workHours) QG.workHours.update();
-      if (ready.u && ready.f) { QG.drums.ensure(); QG.kitchen.cleanOnce(); }
+      if (ready.u && ready.f) { QG.drums.ensure(); QG.kitchen.cleanOnce(); QG.editorial.ensureIdeasTask(); }
       schedule();   // envoie ce qui a été modifié ici pendant que l'appli était hors ligne
     };
     const onErr = (err) => set({ state: 'error', message: Y.message(err) });

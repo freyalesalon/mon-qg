@@ -434,22 +434,21 @@ async function step(name, fn) {
     assert.ok(ok, 'session dans l’agenda du conjoint et tâche d’achat créée');
   });
 
-  await step('recettes : ranger par repas ou ingrédient, chercher, corriger l’ingrédient', async () => {
+  await step('recettes : rayons, recherche, sélection, sous-groupes, corriger l’ingrédient', async () => {
     const ids = await page.evaluate(() => { const K = QG.kitchen; const k = QG.store.state.kitchen; const keep = k.recipes; window.__keep = keep;
       const mk = (name, category, ing) => K.normRecipe({ name, category, ingredients: ing.map((n) => ({ name: n, qty: null, unit: '' })) });
       const l = [mk('Zz poulet rôti', 'Plat', ['poulet']), mk('Zz gratin', 'Plat', ['pommes de terre', 'lait']), mk('Zz pancakes', 'Petit-déjeuner', ['farine'])]; k.recipes = keep.concat(l); QG.store.commit(); return l.map((r) => r.id); });
     await page.goto(URL + '#/cuisine?onglet=recettes');
-    await page.locator('.k-rhead', { hasText: 'Petit-déjeuner' }).waitFor();
-    await page.locator('.k-sort a', { hasText: 'Ingrédient principal' }).click();
-    await page.locator('.k-cats a', { hasText: 'Pommes de terre' }).click();
-    await page.locator('.k-cats a.is-on', { hasText: 'Pommes de terre' }).waitFor();
-    await page.locator('.k-rcard', { hasText: 'Zz gratin' }).waitFor(); assert.strictEqual(await page.locator('.k-rcard', { hasText: 'Zz poulet' }).count(), 0);
-    await page.locator('.k-sort a', { hasText: 'Ingrédient principal' }).click(); await page.locator('.k-rcard', { hasText: 'Zz poulet' }).waitFor();
-    await page.fill('.k-rsearch', 'zz gratin'); assert.strictEqual(await page.locator('.k-rhead:visible').count(), 1);
-    await page.goto(URL + '#/cuisine?onglet=recettes&recette=' + ids[1]); await page.locator('[data-action="recipe-edit"]').click();
-    await page.selectOption('#recipe-form [name=main]', 'Légumes'); await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
-    assert.strictEqual(await page.evaluate((id) => QG.kitchen.mainOf(QG.kitchen.recipe(QG.store.state.kitchen, id)), ids[1]), 'Légumes');
-    await page.goto(URL + '#/cuisine?onglet=recettes&par=az'); await page.locator('.k-rcard').first().waitFor(); assert.strictEqual(await page.locator('.k-rhead').count(), 0);
+    await page.locator('.k-tile', { hasText: 'Petit-déjeuner' }).waitFor(); assert.strictEqual(await page.locator('.k-rcard:visible').count(), 0);
+    await page.fill('.k-rsearch', 'zz gratin'); assert.strictEqual(await page.locator('.k-rcard:visible').count(), 1); await page.fill('.k-rsearch', 'zzzz'); await page.locator('.k-none').waitFor();
+    await page.fill('.k-rsearch', ''); await page.locator('[data-action="recipe-select"]').first().click(); await page.locator('.k-rcard').first().waitFor(); await page.locator('[data-action="recipe-select"]').first().click();
+    await page.locator('.k-tile', { hasText: 'Plats' }).click(); await page.locator('.k-rcard', { hasText: 'Zz poulet' }).waitFor(); assert.strictEqual(await page.locator('.k-rcard', { hasText: 'Zz pancakes' }).count(), 0);
+    await page.locator('.k-cats a', { hasText: 'Pommes de terre' }).click(); await page.locator('.k-cats a.is-on', { hasText: 'Pommes de terre' }).waitFor();
+    assert.strictEqual(await page.locator('.k-rcard', { hasText: 'Zz poulet' }).count(), 0);
+    await page.locator('.k-rcard', { hasText: 'Zz gratin' }).click(); await page.locator('[data-action="recipe-edit"]').click();
+    await page.selectOption('#recipe-form [name=main]', 'Pâtes'); await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    assert.strictEqual(await page.evaluate((id) => QG.kitchen.mainOf(QG.kitchen.recipe(QG.store.state.kitchen, id)), ids[1]), 'Pâtes');
+    await page.goto(URL + '#/cuisine?onglet=recettes&par=az'); await page.locator('.k-rcard').first().waitFor();
     await page.evaluate((l) => { const k = QG.store.state.kitchen; k.recipes = k.recipes.filter((r) => !l.includes(r.id)); QG.store.commit(); }, ids);
   });
 
