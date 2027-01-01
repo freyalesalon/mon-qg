@@ -21,6 +21,7 @@ const APP = 'file:///home/user/mon-qg/index.html';
     S.addTask({ title: 'Tâche sans domaine à moi' });
     S.state.events.push(S.normEvent({ id: 'evc', title: 'Cheval', date: QG.U.today(), start: '18:00', end: '19:00', who: ['moi', 'enfant1'] }));
     S.state.events.push(S.normEvent({ id: 'evp', title: 'Kiné', date: QG.U.today(), start: '12:00', end: '13:00', who: ['moi'] }));
+    S.state.events.push(S.normEvent({ id: 'evf', title: 'Cliente posée', date: QG.U.today(), domainId: 'freya-salon' }), S.normEvent({ id: 'evs', title: 'Surprise', date: QG.U.today(), lock: true, who: ['moi', 'conjoint'] }));
     S.commit(); });
   await login(moi, 'up', 'moi@exemple.fr', 'petitephrase'); await waitOk(moi);
   await moi.goto(APP + '#/reglages'); await moi.waitForTimeout(300);
@@ -50,7 +51,7 @@ const APP = 'file:///home/user/mon-qg/index.html';
   assert.ok(lt.includes('Acheter joint silicone') && lt.includes('Sortir les poubelles'));
   assert.ok(!lt.includes('Commander les gels') && !lt.includes('Prendre RDV dermato') && !lt.includes('Tâche sans domaine à moi'));
   const le = await conjoint.evaluate(() => QG.store.state.events.map((e) => e.title));
-  assert.ok(le.includes('Cheval') && !le.includes('Kiné'));
+  assert.ok(le.includes('Cheval') && le.includes('Kiné') && !le.includes('Cliente posée') && !le.includes('Surprise'));
   const lpriv = await conjoint.evaluate(() => ({ person: QG.store.state.settings.currentPerson, posts: QG.store.state.posts.length, weights: Object.keys(QG.store.state.wellbeing.weights).length, demo: QG.store.state.tasks.some((t) => t.demo) }));
   console.log('   événements :', le.join(', '), '| personne :', lpriv.person, '| posts :', lpriv.posts, '| pesées :', lpriv.weights, '| exemples :', lpriv.demo);
   assert.strictEqual(lpriv.person, 'conjoint'); assert.strictEqual(lpriv.posts, 0); assert.strictEqual(lpriv.weights, 0);
@@ -68,6 +69,19 @@ const APP = 'file:///home/user/mon-qg/index.html';
   if (process.argv[2]) await conjoint.screenshot({ path: process.argv[2] + '/membre.png', fullPage: true });
   await conjoint.waitForFunction(() => QG.sync.status.state === 'ok' && QG.sync.status.lastAt, null, { timeout: 15000 });
   console.log('   menu du conjoint réduit, le mien inchangé');
+
+  // Agenda commun : je vois les siens avec sa couleur, le cadenas retire un rendez-vous de chez lui, mais pas de mes appareils
+  await conjoint.evaluate(() => { const S = QG.store; S.state.events.push(S.normEvent({ id: 'foot', title: 'Foot', date: QG.U.today(), start: '12:15', end: '13:00', who: ['conjoint'] })); S.commit(); });
+  await moi.waitForFunction(() => QG.store.event('foot'), null, { timeout: 15000 }); await moi.goto(APP + '#/agenda?vue=planner'); await moi.waitForTimeout(900);
+  assert.ok((await moi.locator('.pl-ev', { hasText: 'Foot' }).first().getAttribute('style')).includes('#6E9BC0')); assert.strictEqual(await moi.locator('.pl-ev', { hasText: 'Surprise' }).count(), 1);
+  if (process.argv[2]) await moi.screenshot({ path: process.argv[2] + '/commun.png', fullPage: true });
+  await moi.evaluate(() => document.querySelector('.pl-who [data-id=conjoint]').click()); await moi.waitForTimeout(200); assert.strictEqual(await moi.locator('.pl-ev', { hasText: 'Kiné' }).count(), 0); await moi.evaluate(() => document.querySelector('.pl-who [data-id=tous]').click());
+  await moi.goto(APP + '#/agenda?vue=semaine'); await moi.waitForTimeout(300); assert.strictEqual(await moi.locator('.week-ev.is-conflict', { hasText: 'Foot' }).count(), 0); if (process.argv[2]) await moi.screenshot({ path: process.argv[2] + '/commun-s.png' });
+  await moi.evaluate(() => QG.eventEditor.open('foot')); assert.strictEqual(await moi.locator('.modal [name=lock]').count(), 0); await moi.evaluate(() => QG.ui.closeModal()); await moi.waitForTimeout(300);
+  await moi.evaluate(() => QG.eventEditor.open('evp')); await moi.locator('.modal [name=lock]').check(); await moi.locator('.modal').getByRole('button', { name: 'Enregistrer', exact: true }).dispatchEvent('click');
+  await conjoint.waitForFunction(() => !QG.store.event('evp'), null, { timeout: 15000 }); await conjoint.waitForTimeout(2500); assert.ok(await moi.evaluate(() => QG.store.event('evp').lock)); assert.ok(!(await conjoint.evaluate(() => QG.store.event('evp') || QG.store.event('evs') || QG.store.event('evf'))));
+  await conjoint.goto(APP + '#/aujourdhui'); await conjoint.waitForTimeout(900); if (process.argv[2]) await conjoint.screenshot({ path: process.argv[2] + '/commun-m.png', fullPage: true });
+  console.log('   agenda commun : couleurs, filtre, cadenas');
 
   // Batterie : créée une fois par moi, le conjoint retire un lundi, moi le voit et le total suit
   const evs = (p) => p.evaluate(() => QG.store.state.events.filter((e) => e.id === 'batterie').length);
@@ -113,6 +127,7 @@ const APP = 'file:///home/user/mon-qg/index.html';
   const appareil2 = await device({ width: 390, height: 844 });
   await login(appareil2, 'in', 'moi@exemple.fr', 'petitephrase'); await appareil2.waitForFunction(() => QG.store.state.tasks.some((t) => t.title === 'Appeler le plombier') && QG.store.state.tasks.some((t) => t.title === 'Prendre RDV dermato'), null, { timeout: 20000 });
   console.log('9. 2e appareil de moi : privé + commun récupérés, personne =', await appareil2.evaluate(() => QG.store.state.settings.currentPerson));
+  assert.ok(await appareil2.evaluate(() => QG.store.event('evp').lock && QG.store.event('evs') && QG.store.event('evf') && QG.store.event('foot')));
   await conjoint.goto(APP + '#/reglages'); await conjoint.waitForTimeout(500); await conjoint.locator('#s-famille').screenshot({ path: '/tmp/monqg-famille-conjoint.png' });
   console.log('erreurs JS :', errs.length ? errs : 'aucune'); await b.close();
 })().catch((e) => { console.error('ÉCHEC', e.message); process.exit(1); });

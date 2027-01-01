@@ -2412,3 +2412,12 @@ button.cyc-cell { padding: 0; min-width: 0; width: 100%; color: inherit; backgro
 .drum-price { display: inline-flex; align-items: center; gap: .5rem; font-size: .9rem; } .drum-price input { width: 90px; } [data-theme="sombre"] .drum-list small { color: #C2A8D4; }
 
 .drum-add { margin: 0 1rem .6rem 0; }
+
+/* v3.28 — agenda commun : une couleur par personne */
+.week-ev { position: relative; overflow: hidden; } .week-ev, .ev-block { box-shadow: none; padding-left: .75rem; } .ev-block.ev-task { box-shadow: inset 3px 0 0 var(--lavande), inset 0 0 0 1px var(--line); } .week-ev.is-conflict { box-shadow: inset 0 0 0 1px var(--late); }
+.pl-ev button { position: relative; overflow: hidden; border-left: 0; padding-left: .7rem; background: color-mix(in srgb, var(--ev) 17%, #fff); } .pl-ev.is-salon button { border-left: 0; }
+.month-ev { position: relative; box-shadow: none; } .chip-allday { position: relative; overflow: hidden; padding-left: .9rem; }
+.week-ev::before, .ev-block:not(.ev-task)::before, .pl-ev button::before, .month-ev::before, .chip-allday::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--evg, var(--ev)); } .month-ev::before { width: 3px; }
+.ev-block.is-short .ev-meta { flex-wrap: nowrap; } .pl-dots { display: flex; gap: .2rem; align-items: center; margin-top: .2rem; } .pl-dots .who-dot { width: 16px; height: 16px; font-size: .6rem; }
+.pl-who { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .8rem; } .pl-who button { display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; padding: .2rem .8rem; border: 1px solid #DCCBE6; border-radius: 99px; background: transparent; color: inherit; font: inherit; font-size: .85rem; cursor: pointer; } .pl-who button.on { background: #50365E; border-color: #50365E; color: #fff; } .pl-who i { width: 11px; height: 11px; border-radius: 50%; }
+.ev-lock small { display: block; color: var(--muted); }

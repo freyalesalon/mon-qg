@@ -2,7 +2,7 @@
 (function (QG) {
   'use strict';
   const U = QG.U, ui = QG.ui, S = QG.store;
-  QG.VERSION = '3.27.1 (batterie, recettes en double)';
+  QG.VERSION = '3.28 (agenda commun)';
 
   const section = (id, title, icon, content, intro = '') => `
     <section class="card settings-card" id="${id}">
@@ -67,6 +67,8 @@
 
       const people = `
         <div class="form-grid">${set.people.map((pp) => ui.field(pp.id === 'moi' ? 'Personne principale' : pp.kid ? 'Enfant' : 'Conjoint', `<input type="text" value="${U.esc(pp.name)}" data-change="set-person-name" data-id="${pp.id}">`)).join('')}</div>
+        <p class="field-hint">La couleur de chacun dans l’agenda, la même pour toute la famille :</p>
+        ${set.people.map((pp) => `<div class="svc-color-row"><span>${U.esc(pp.name)}</span><span class="ev-swatches">${ui.EV_COLORS.map(([c, cn]) => `<label class="ev-sw" title="${cn}"><input type="radio" name="pcol-${pp.id}" value="${c}" data-change="set-person-color" data-id="${pp.id}" ${ui.personColor(pp.id) === c ? 'checked' : ''}><span style="background:${c}" aria-label="${cn}"></span></label>`).join('')}</span></div>`).join('')}
         ${set.people.filter((pp) => !S.MAIN_PEOPLE.includes(pp.id)).map((pp) => `<div class="btn-row person-extra"><span>« ${U.esc(pp.name)} » est en trop ? Rattacher ses tâches à</span>${ui.select('to', set.people.filter((x) => S.MAIN_PEOPLE.includes(x.id) && !!x.kid === !!pp.kid).map((x) => ({ value: x.id, label: x.name })), '')}<button type="button" class="btn btn-soft btn-sm" data-action="person-merge" data-id="${U.esc(pp.id)}">Retirer la fiche</button></div>`).join('')}
         <p class="hint-box">${ui.icon('lock')}<span>Le sélecteur « Je suis » change seulement l’affichage. Dans cette version locale, <strong>il ne protège rien</strong> : toute personne qui utilise ce navigateur voit tout. Les vrais comptes séparés, avec des droits contrôlés par un serveur, sont prévus en phase 4.</span></p>`;
 
@@ -288,6 +290,7 @@
   QG.actions['set-motion'] = (el) => { S.state.settings.motion = el.value; S.commit(); };
   QG.actions['person-merge'] = (el) => { const to = el.closest('.person-extra').querySelector('[name=to]').value; if (S.mergePerson(el.dataset.id, to)) ui.toast('Fiche retirée, tâches et rendez-vous rattachés', 'success'); };
   QG.actions['share-hours'] = (el) => { S.state.settings.shareHours = el.checked; S.commit(); QG.workHours.update(); ui.toast(el.checked ? 'Tes horaires sont visibles par ta famille' : 'Tes horaires ne sont plus partagés', 'success'); };
+  QG.actions['set-person-color'] = (el) => { S.person(el.dataset.id).color = el.value; S.commit(); };
   QG.actions['set-person-name'] = (el) => { const v = el.value.trim(); if (!v) return; S.person(el.dataset.id).name = v; S.commit(); };
   QG.actions['set-domain-name'] = (el) => { const v = el.value.trim(); if (!v) return; S.domain(el.dataset.id).name = v; saved(); };
   QG.actions['set-domain-pro'] = (el) => { S.domain(el.dataset.id).pro = el.checked; saved(); };

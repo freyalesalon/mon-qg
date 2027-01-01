@@ -6,6 +6,11 @@
   const MONTHS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
   const DAYN = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
   let coverSeen = false;
+  let qui = 'tous';   // filtre par personne, le temps de la visite
+  // Légende des couleurs, qui sert aussi de filtre.
+  const legend = () => { const ps = S.state.settings.people; if (qui !== 'tous' && !S.person(qui)) qui = 'tous';
+    return `<div class="pl-who" role="group" aria-label="Rendez-vous de">${[{ id: 'tous', name: 'Tous' }].concat(ps).map((x) => `<button type="button" class="${qui === x.id ? 'on' : ''}" data-action="pl-qui" data-id="${U.esc(x.id)}" aria-pressed="${qui === x.id}">${x.id === 'tous' ? '' : `<i style="background:${ui.personColor(x.id)}"></i>`}${U.esc(x.name)}</button>`).join('')}</div>`; };
+  QG.actions['pl-qui'] = (el) => { qui = el.dataset.id; QG.render(); };
   const notes = (mon) => { const w = S.state.weekNotes || (S.state.weekNotes = {}); return w[mon] || (w[mon] = { priorities: [], note: '' }); };
 
   const phaseOf = (d, who) => {
@@ -16,7 +21,7 @@
 
   const dayCell = (d, who, today, extra = []) => {
     const st = S.state;
-    const evs = QG.recur.eventsOn(st, d, who);
+    const evs = QG.recur.eventsOn(st, d).filter((e) => qui === 'tous' || (e.who || []).includes(qui));
     const tasks = st.tasks.filter((t) => S.isFor(t, who) && t.plannedDate === d && (t.status !== 'terminee' || (t.doneAt || '').slice(0, 10) === d || t.plannedDate === d))
       .sort((a, b) => (a.status === 'terminee') - (b.status === 'terminee'));
     extra.forEach((t) => { if (t && !tasks.some((x) => x.id === t.id)) tasks.push(Object.assign(Object.create(t), { _sug: true })); });;
@@ -28,8 +33,8 @@
         <button type="button" class="pl-plus" data-action="pl-add" data-day="${d}" aria-label="Ajouter le ${U.esc(U.fmtLong(d))}">${ui.icon('plus')}</button></header>
       ${QG.workHours.line(d, who)}
       <ul class="pl-items">
-        ${evs.map((e) => `<li class="pl-ev ${e.salon ? 'is-salon' : ''}" ${movable(e) ? `draggable="true" data-drag="e:${e.id}"` : ''}>
-          <button type="button" data-action="event-edit" data-id="${e.id}" data-date="${d}">${e.allDay ? '' : `<small>${U.esc(e.start || '')}</small>`}<span>${U.esc(String(e.title || '').replace(/ \(exemple\)$/, ''))}</span></button></li>`).join('')}
+        ${evs.map((e) => `<li class="pl-ev ${e.salon ? 'is-salon' : ''}" style="${e.salon ? ui.evStyle(e, [ui.personColor('moi')]) : ui.evStyle(e)}" ${movable(e) ? `draggable="true" data-drag="e:${e.id}"` : ''}>
+          <button type="button" data-action="event-edit" data-id="${e.id}" data-date="${d}">${e.allDay ? '' : `<small>${U.esc(e.start || '')}</small>`}<span>${U.esc(String(e.title || '').replace(/ \(exemple\)$/, ''))}</span>${e.salon || ((e.who || []).length === 1 && e.who[0] === who && !e.lock) ? '' : `<span class="pl-dots">${ui.whoDots(e)}${e.lock ? ui.icon('lock', 'ic-inline') : ''}</span>`}</button></li>`).join('')}
         ${tasks.map((t) => `<li class="pl-task ${t.status === 'terminee' ? 'is-done' : ''} ${t._sug ? 'is-sug' : ''}" draggable="true" data-drag="t:${t.id}">
           <button type="button" class="pl-check" data-action="task-toggle" data-id="${t.id}" aria-pressed="${t.status === 'terminee'}" aria-label="${t.status === 'terminee' ? 'Décocher' : 'Cocher'} : ${U.esc(t.title)}">${ui.icon('check')}</button>
           <button type="button" class="pl-tt" data-action="task-edit" data-id="${t.id}">${U.esc(t.title.replace(/ \(exemple\)$/, ''))}</button></li>`).join('')}
@@ -70,7 +75,7 @@
             ${[days[1], days[2], days[5], days[6]].map((d) => dayCell(d, who, today)).join('')}
           </div>
         </div>`;
-      if (p._book) return book;
+      if (p._book) return legend() + book;
       return `<div class="plnr ${cover ? 'with-cover' : ''}">
         <header class="pl-top">
           <div><p class="eyebrow">mon carnet</p><h1>Agenda</h1></div>
@@ -84,7 +89,7 @@
         </header>
         ${tabs}
         <nav class="pl-months" aria-label="Mois">${MONTHS.map((m, i) => `<a href="#/aujourdhui?semaine=${firstMon(i + 1)}" class="${i + 1 === curM ? 'on' : ''}">${m}</a>`).join('')}</nav>
-        ${book}
+        ${legend()}${book}
         <p class="field-hint pl-hint">Fais glisser une tâche ou un rendez-vous vers un autre jour. Les rendez-vous du salon et les rendez-vous qui se répètent se modifient dans l’agenda.</p>
       </div>`;
     },

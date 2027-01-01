@@ -1120,5 +1120,14 @@ test('cuisine : une seule tâche par repas après deux créations, et recettes i
   assert.strictEqual(S.state.tasks.filter((x) => x.kitchenRef).map((x) => x.id).join(), 'zz');
   assert.strictEqual(K.mergeIdentical(k), 1); assert.strictEqual(k.recipes.length, 2); assert.ok(k.recipes.some((x) => x.id === k.menus['2026-12-16'].diner.recipeId));
 });
+test('agenda commun : tout est partagé sauf travail, cliente, cadenas et exemples ; pas de conflit entre deux personnes', () => {
+  const { QG } = load(NOW); const S = QG.store; S.state = S.migrate({});
+  const src = fs.readFileSync(path.join(__dirname, '../js/sync.js'), 'utf8'); new Function('window', 'localStorage', 'document', 'navigator', src)({ QG, addEventListener() {} }, { getItem: () => null, setItem() {}, removeItem() {} }, { addEventListener() {} }, { onLine: true });
+  const sh = (x) => QG.sync.isShared(S.state, 'events', S.normEvent(Object.assign({ who: ['moi'] }, x)), 'moi');
+  assert.ok(sh({ title: 'Kiné' })); assert.ok(sh({ title: 'Perso', domainId: 'perso' }));
+  assert.ok(!sh({ lock: true, shared: true, who: ['moi', 'conjoint'], domainId: 'famille' })); assert.ok(!sh({ lock: true, title: 'Batterie' })); assert.ok(!sh({ domainId: 'freya-salon', shared: true })); assert.ok(!sh({ client: 'X' })); assert.ok(!sh({ demo: true }));
+  assert.ok(!QG.sync.isShared(S.state, 'tasks', S.normTask({ title: 'À moi' }), 'moi'));
+  const e = (who) => S.normEvent({ start: '10:00', end: '11:00', who }); assert.strictEqual(QG.recur.conflicts([e(['moi']), e(['conjoint'])]).length, 0); assert.strictEqual(QG.recur.conflicts([e(['moi']), e(['conjoint', 'moi'])]).length, 1);
+});
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);

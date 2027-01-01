@@ -75,12 +75,20 @@
   };
   // Palette proposée pour colorer un rendez-vous (douce, lisible sur fond clair).
   ui.EV_COLORS = [['#89669E', 'Mauve'], ['#50365E', 'Aubergine'], ['#C9A0DC', 'Lavande'], ['#E0806B', 'Saumon'], ['#E3A04C', 'Ambre'], ['#B5487A', 'Framboise'], ['#6E9BC0', 'Bleu gris'], ['#C9849B', 'Vieux rose'], ['#9A8F84', 'Taupe']];
-  // Couleur d'un rendez-vous : celle choisie, sinon celle de la prestation (agenda en ligne), sinon celle du domaine.
-  ui.evColor = (e) => {
-    if (e.color) return e.color;
-    if (e.salon && !e.blocked && QG.salonFeed) { const sc = (S().settings.serviceColors || {})[QG.salonFeed.kind(e.service)]; if (sc) return sc; }
-    const d = QG.store.domain(e.domainId); return d ? d.color : '#89669E';
+  // Une couleur par personne (modifiable dans Réglages › Personnes, commune à la famille).
+  const PERSON_COLORS = { moi: '#89669E', conjoint: '#6E9BC0', enfant1: '#B5487A', enfant2: '#E3A04C' };
+  ui.personColor = (id) => { const p = QG.store.person(id); return (p && /^#[0-9a-f]{6}$/i.test(p.color || '') && p.color) || PERSON_COLORS[id] || '#9A8F84'; };
+  // Couleurs d'un rendez-vous : celle choisie, sinon celle de la prestation (agenda en ligne), sinon celles des personnes concernées.
+  ui.evColors = (e) => {
+    if (e.color) return [e.color];
+    if (e.salon && !e.blocked && QG.salonFeed) { const sc = (S().settings.serviceColors || {})[QG.salonFeed.kind(e.service)]; if (sc) return [sc]; }
+    const l = Array.from(new Set((e.who || []).map(ui.personColor))); return l.length ? l : ['#9A8F84'];
   };
+  ui.evColor = (e) => ui.evColors(e)[0];
+  const stripe = (l) => (l.length < 2 ? l[0] : `linear-gradient(to bottom, ${l.map((c, i) => `${c} ${Math.round(i * 100 / l.length)}% ${Math.round((i + 1) * 100 / l.length)}%`).join(', ')})`);
+  ui.evStyle = (e, l = ui.evColors(e)) => `--ev:${l[0]};--evg:${stripe(l)}`;
+  const inkOn = (c) => { const n = parseInt(c.slice(1), 16); return (n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 135 ? '#261D30' : '#fff'; };
+  ui.whoDots = (e) => (e.who || []).map((id) => { const c = ui.personColor(id), n = QG.store.personName(id); return `<span class="who-dot" style="background:${c};color:${inkOn(c)}" title="${U.esc(n)}">${U.esc(n.charAt(0).toUpperCase())}</span>`; }).join('');
   const S = () => QG.store.state;
   ui.svcColor = (service) => (S().settings.serviceColors || {})[QG.salonFeed.kind(service)] || '#89669E';
   ui.icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`;

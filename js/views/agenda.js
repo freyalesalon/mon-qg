@@ -5,7 +5,7 @@
 
   const DAY_START = 7 * 60, DAY_END = 22 * 60, PX_PER_MIN = 0.9;
 
-  const whoDots = (e) => (e.who || []).map((id) => `<span class="who-dot who-${U.esc(id)}" title="${U.esc(S.personName(id))}">${U.esc(S.personName(id).charAt(0))}</span>`).join('');
+  const whoDots = (e) => ui.whoDots(e) + (e.lock ? ui.icon('lock', 'ic-inline') : '');
   const evColor = (e) => ui.evColor(e);
 
   // Répartit les rendez-vous qui se chevauchent en colonnes.
@@ -56,8 +56,8 @@
         const blocks = layoutColumns(timed.filter((e) => U.toMin(e.end) > DAY_START && U.toMin(e.start) < DAY_END)).map(({ e, col, cols }) => {
           const top = (Math.max(U.toMin(e.start), DAY_START) - DAY_START) * PX_PER_MIN;
           const h = Math.max(22, (Math.min(U.toMin(e.end), DAY_END) - Math.max(U.toMin(e.start), DAY_START)) * PX_PER_MIN - 2);
-          return `<button type="button" class="ev-block ${h < 50 ? 'is-short' : ''} ${S.eventDone(e.id, date) ? 'is-done' : ''}" style="top:${top}px;height:${h}px;left:calc(${(col / cols) * 100}% + 2px);width:calc(${100 / cols}% - 4px);--ev:${evColor(e)}" data-action="event-edit" data-id="${e.id}" data-date="${date}">
-            <span class="ev-time">${e.start} – ${e.end}</span><span class="ev-title">${U.esc(e.title)}</span>${e.demo ? '<span class="chip chip-demo">Exemple</span>' : ''}</button>`;
+          return `<button type="button" class="ev-block ${h < 50 ? 'is-short' : ''} ${S.eventDone(e.id, date) ? 'is-done' : ''}" style="top:${top}px;height:${h}px;left:calc(${(col / cols) * 100}% + 2px);width:calc(${100 / cols}% - 4px);${ui.evStyle(e)}" data-action="event-edit" data-id="${e.id}" data-date="${date}">
+            <span class="ev-time">${e.start} – ${e.end}</span><span class="ev-title">${U.esc(e.title)}</span><span class="ev-meta">${whoDots(e)}</span>${e.demo ? '<span class="chip chip-demo">Exemple</span>' : ''}</button>`;
         }).join('');
         const tasksBlocks = planItems.map((i) => {
           const top = (Math.max(U.toMin(i.start), DAY_START) - DAY_START) * PX_PER_MIN;
@@ -68,7 +68,7 @@
         const nowLine = date === today && U.nowMin() > DAY_START && U.nowMin() < DAY_END ? `<div class="now-line" style="top:${(U.nowMin() - DAY_START) * PX_PER_MIN}px" aria-hidden="true"></div>` : '';
         body = `
           ${conflicts.length ? `<div class="hint-box hint-warn">${ui.icon('alert')}<span>Conflit horaire : ${conflicts.map(([a, b]) => `« ${U.esc(a.title)} » (${a.start}–${a.end}) et « ${U.esc(b.title)} » (${b.start}–${b.end})`).join(' ; ')}.</span></div>` : ''}
-          ${allDay.length ? `<ul class="allday-list">${allDay.map((e) => `<li><button type="button" class="chip chip-allday" data-action="event-edit" data-id="${e.id}" data-date="${date}">${U.esc(e.title)}</button></li>`).join('')}</ul>` : ''}
+          ${allDay.length ? `<ul class="allday-list">${allDay.map((e) => `<li><button type="button" class="chip chip-allday" style="${ui.evStyle(e)}" data-action="event-edit" data-id="${e.id}" data-date="${date}">${U.esc(e.title)}</button></li>`).join('')}</ul>` : ''}
           <div class="day-grid">
             <div class="day-hours">${hours.map((m) => `<div class="hour" style="height:${60 * PX_PER_MIN}px"><span>${U.toHHMM(m)}</span></div>`).join('')}</div>
             <div class="day-cols ${planItems.length ? 'has-tasks' : ''}">
@@ -89,7 +89,7 @@
           const evs = filterWho(R.eventsOn(st, d), qui);
           cells.push(`<button type="button" class="month-cell ${d.slice(0, 7) !== first.slice(0, 7) ? 'is-out' : ''} ${d === today ? 'is-today' : ''}" data-action="agenda-open-day" data-date="${d}" aria-label="${U.esc(U.fmtDay(d))}, ${U.plural(evs.length, 'rendez-vous', 'rendez-vous')}">
             <span class="month-num">${+d.slice(8)}${QG.schoolHol.badge(d)}</span>${QG.workHours.line(d, null, true)}
-            <span class="month-evs">${evs.slice(0, 3).map((e) => `<span class="month-ev" style="--ev:${evColor(e)}">${e.salon && !e.blocked ? `<i class="svc-dot svc-${QG.salonFeed.kind(e.service)}" style="--sc:${ui.svcColor(e.service)}" title="${U.esc(QG.salonFeed.short(e.service))}"></i>` : ''}${e.allDay ? '' : e.start + ' '}${U.esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="muted small">+${evs.length - 3}</span>` : ''}</span>
+            <span class="month-evs">${evs.slice(0, 3).map((e) => `<span class="month-ev" style="${ui.evStyle(e)}">${e.salon && !e.blocked ? `<i class="svc-dot svc-${QG.salonFeed.kind(e.service)}" style="--sc:${ui.svcColor(e.service)}" title="${U.esc(QG.salonFeed.short(e.service))}"></i>` : ''}${e.allDay ? '' : e.start + ' '}${U.esc(e.title)}</span>`).join('')}${evs.length > 3 ? `<span class="muted small">+${evs.length - 3}</span>` : ''}</span>
             ${evs.length ? `<span class="month-dots" aria-hidden="true">${evs.slice(0, 4).map((e) => `<i style="background:${evColor(e)}"></i>`).join('')}</span>` : ''}
           </button>`);
         }
@@ -108,7 +108,7 @@
           days.push(`<section class="week-day ${d === today ? 'is-today' : ''} ${d < today ? 'is-past' : ''}">
             <header><button type="button" class="week-day-title" data-action="agenda-open-day" data-date="${d}"><span class="wd">${U.cap(U.fmtWeekdayShort(d))}</span><span class="dn">${+d.slice(8)}</span>${QG.schoolHol.badge(d)}</button>
               <button type="button" class="icon-btn" data-action="event-new" data-date="${d}" aria-label="Ajouter un rendez-vous le ${U.esc(U.fmtDay(d))}">${ui.icon('plus')}</button></header>
-            <ul class="week-evs">${evs.map((e) => `<li><button type="button" class="week-ev ${conflictIds.has(e.id) ? 'is-conflict' : ''}" style="--ev:${evColor(e)}" data-action="event-edit" data-id="${e.id}" data-date="${d}">
+            <ul class="week-evs">${evs.map((e) => `<li><button type="button" class="week-ev ${conflictIds.has(e.id) ? 'is-conflict' : ''}" style="${ui.evStyle(e)}" data-action="event-edit" data-id="${e.id}" data-date="${d}">
               <span class="ev-time">${e.allDay ? 'Journée' : `${e.start} – ${e.end}`}${conflictIds.has(e.id) ? ' · conflit' : ''}</span><span class="ev-title">${U.esc(e.title)}</span>${e.salon && e.service && !e.blocked ? `<span class="ev-svc svc-${QG.salonFeed.kind(e.service)}" style="--sc:${ui.svcColor(e.service)}">${U.esc(QG.salonFeed.short(e.service))}</span>` : ''}<span class="ev-meta">${whoDots(e)}${e.recurrence ? ui.icon('repeat', 'ic-inline') : ''}${e.demo ? '<span class="chip chip-demo">Exemple</span>' : ''}</span></button></li>`).join('') || '<li class="muted small">Libre</li>'}</ul>
           </section>`);
         }
@@ -278,6 +278,9 @@
       const e = isNew ? S.normEvent({ date: opts.date || U.today(), who: [S.state.settings.currentPerson] }) : U.clone(S.event(id));
       if (!e) return;
       const rec = e.recurrence || {};
+      // Cadenas : sur un nouveau rendez-vous, un déjà verrouillé, ou un qui ne concerne que moi (jamais sur celui d'un autre).
+      const Y = QG.sync, inFam = !!(Y && Y.inFoyer()); const mine = inFam ? Y.myRole() : S.state.settings.currentPerson;
+      const canLock = inFam && (isNew || e.lock || (!S.isPaidDomain(e.domainId) && (e.who || []).every((w) => w === mine)));
       const body = `
         <form class="form-grid" id="event-form">
           <label class="field span-2"><span class="field-label">Titre *</span><input type="text" name="title" value="${U.esc(isNew ? '' : e.title)}" required autocomplete="off"></label>
@@ -294,9 +297,10 @@
           <fieldset class="field span-2 subfield"><legend class="field-label">Qui est concerné ?</legend>
             <div class="inline-checks"><label class="check check-fam"><input type="checkbox" data-who-all ${S.state.settings.people.every((pp) => (e.who || []).includes(pp.id)) ? 'checked' : ''}><span><b>Famille (tous)</b></span></label>${S.state.settings.people.map((pp) => `<label class="check"><input type="checkbox" name="who" data-multi="1" value="${pp.id}" ${(e.who || []).includes(pp.id) ? 'checked' : ''}><span>${U.esc(pp.name)}</span></label>`).join('')}</div>
             <span class="field-hint">Le programme du jour d’une personne tient compte de ses rendez-vous.</span></fieldset>
+          ${canLock ? `<label class="check span-2 ev-lock"><input type="checkbox" name="lock" ${e.lock ? 'checked' : ''}><span>${ui.icon('lock', 'ic-inline')}<strong>Visible par moi seul·e</strong><small>Sinon, toute la famille voit ce rendez-vous dans son agenda.</small></span></label>` : ''}
           ${ui.field('Domaine', ui.select('domainId', ui.domainOptions(), e.domainId))}
           <fieldset class="field span-2 subfield"><legend class="field-label">Couleur</legend>
-            <div class="ev-swatches"><label class="ev-sw" title="Couleur du domaine"><input type="radio" name="color" value="" ${e.color ? '' : 'checked'}><span class="ev-sw-auto">Auto</span></label>${ui.EV_COLORS.map(([c, n]) => `<label class="ev-sw" title="${n}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''}><span style="background:${c}" aria-label="${n}"></span></label>`).join('')}</div></fieldset>
+            <div class="ev-swatches"><label class="ev-sw" title="Couleur des personnes concernées"><input type="radio" name="color" value="" ${e.color ? '' : 'checked'}><span class="ev-sw-auto">Auto</span></label>${ui.EV_COLORS.map(([c, n]) => `<label class="ev-sw" title="${n}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''}><span style="background:${c}" aria-label="${n}"></span></label>`).join('')}</div></fieldset>
           ${ui.field('Lieu', `<input type="text" name="location" value="${U.esc(e.location)}">`)}
           <label class="field span-2"><span class="field-label">Notes</span><textarea name="notes" rows="2">${U.esc(e.notes)}</textarea></label>
           <fieldset class="field span-2 subfield"><legend class="field-label">Répétition</legend>
@@ -314,6 +318,7 @@
         const rule = d.recFreq ? { freq: d.recFreq, interval: Math.max(1, +d.recInterval || 1), weekdays: d.recFreq === 'weekly' ? ((d.recDays || []).map(Number).length ? d.recDays.map(Number) : [U.weekday(d.date)]) : [], until: d.recUntil || null } : null;
         const patch = { title: d.title.trim(), date: d.date, allDay: !!d.allDay, start: d.allDay ? null : d.start, end: d.allDay ? null : d.end,
           who: d.who || [], domainId: d.domainId || null, color: d.color || null, location: d.location, notes: d.notes, recurrence: rule, demo: false };
+        if (canLock) { patch.lock = !!d.lock; if (patch.lock) patch.shared = false; }
         // On ne prévient d'un conflit que si le créneau est nouveau ou a changé (pas quand on note juste un règlement).
         const slotChanged = isNew || patch.date !== e.date || patch.start !== e.start || patch.end !== e.end || JSON.stringify(patch.who) !== JSON.stringify(e.who || []);
         if (!force && !patch.allDay && slotChanged) {

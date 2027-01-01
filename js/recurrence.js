@@ -104,6 +104,7 @@
     for (let i = 0; i < timed.length; i++) {
       for (let j = i + 1; j < timed.length; j++) {
         const a = timed[i], b = timed[j];
+        if ((a.who || []).length && (b.who || []).length && !a.who.some((w) => b.who.includes(w))) continue;   // deux personnes différentes : pas un conflit
         if (U.toMin(a.start) < U.toMin(b.end) && U.toMin(b.start) < U.toMin(a.end)) pairs.push([a, b]);
       }
     }

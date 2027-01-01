@@ -4,8 +4,8 @@
    - espace personnel users/{uid}/parts/{partie} : lisible seulement par ce compte (règles Firestore) ;
    - espace famille foyers/{code}/parts/{partie} : lisible seulement par les membres du foyer ;
    - ce qui est partagé : cuisine, listes d'envies communes, réglages communs (personnes, domaines, disponibilités,
-     travaux), plages de travail sans détail et, dans les tâches / rendez-vous / objectifs, ce qui relève de la maison, de la famille,
-     de la cuisine, ou qui concerne une autre personne que soi. Jamais le professionnel (Freya),
+     travaux), plages de travail sans détail, tous les rendez-vous sans cadenas et, dans les tâches / objectifs, ce qui relève
+     de la maison, de la famille, de la cuisine, ou qui concerne une autre personne que soi. Jamais le professionnel (Freya),
      ni les finances, le cheval, le bien-être, les listes d'envies privées, la vision, les notes, le planner ;
    - on n'envoie que les parties modifiées, et on reçoit en direct celles modifiées ailleurs ;
    - avant d'appliquer une modification venue d'ailleurs, une copie de sécurité locale est faite.
@@ -31,6 +31,7 @@
   // changer de personne dans l'appli ne doit jamais faire basculer une donnée privée dans l'espace commun.
   Y.isShared = (st, kind, x, me) => {
     if (!x || isProDomain(st, x.domainId)) return false;
+    if (kind === 'events' && (x.lock || x.client)) return false;   // cadenas, ou rendez-vous d'une cliente : jamais dans l'espace commun
     if (kind === 'tasks' && x.postId) return false;
     if (kind !== 'projects' && QG.drums && QG.drums.is(x)) return true;   // la batterie se compte à deux, même notée par le conjoint pour lui seul
     if (x.shared === true) return true;   // déjà dans l'espace commun : y reste (ex. tâche donnée à l'autre, modifiée par lui)
@@ -39,7 +40,7 @@
       if (x.projectId) { const p = (st.projects || []).find((y) => y.id === x.projectId); if (p && Y.isShared(st, 'projects', p, me)) return true; }
       return S.peopleOf(x).some((w) => w && w !== me);
     }
-    if (kind === 'events') return (x.who || []).some((w) => w && w !== me);
+    if (kind === 'events') return !x.demo || (x.who || []).some((w) => w && w !== me);   // v3.28 : agenda commun par défaut
     return false;
   };
   const pick = (o, ks, keep) => { const r = {}; Object.keys(o || {}).forEach((k) => { if (ks.includes(k) === keep) r[k] = o[k]; }); return r; };
