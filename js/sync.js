@@ -16,7 +16,7 @@
   const Y = {};
   const EXCLUDE = new Set(['meta', 'schemaVersion']);
   const MAX_PART = 900000;   // une fiche Firestore fait au plus 1 Mo
-  const K = { device: 'monqg:device', hashes: 'monqg:sync:hashes:', linked: 'monqg:sync:linked:', foyer: 'monqg:sync:foyer:', role: 'monqg:sync:role:' };
+  const K = { device: 'monqg:device', hashes: 'monqg:sync:hashes:', linked: 'monqg:sync:linked:', foyer: 'monqg:sync:foyer:', rescued: 'monqg:sync:rescued:', role: 'monqg:sync:role:' };
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* plein */ } }, del: (k) => { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
 
   // ---------- Ce qui est partagé ----------
@@ -60,6 +60,39 @@
     return incoming;
   };
 
+  // ---------- Protection contre un espace commun vidé d'un coup (bug de la v3.20 à la v3.25, à l'arrivée d'un membre) ----------
+  const real = (l) => (l || []).filter((x) => x && x.id && !x.demo);
+  const PARTS = SPLIT.concat('kitchen');
+  const idsOf = (f, k) => real(k === 'kitchen' ? (f.kitchen || {}).recipes : f[k]).map((x) => x.id);
+  // Parties dont plus aucun élément de « before » n'est présent dans « now » (null s'il y a moins de 3 éléments perdus au total).
+  Y.wiped = (before, now) => {
+    const gone = PARTS.filter((k) => { const a = idsOf(before, k), s = new Set(idsOf(now, k)); return a.length && !a.some((id) => s.has(id)); });
+    if (gone.reduce((n, k) => n + idsOf(before, k).length, 0) < 3) return null;
+    const r = {}; gone.forEach((k) => { r[k] = before[k]; }); return r;
+  };
+  // Remet dans l'état ce qui manque, sans toucher à ce qui y est.
+  Y.putBack = (st, from) => {
+    let n = 0; const miss = (cur, old) => { const ids = new Set((cur || []).map((x) => x.id)); const add = real(old).filter((x) => !ids.has(x.id)); n += add.length; return (cur || []).concat(add); };
+    SPLIT.forEach((k) => { if (from[k]) st[k] = miss(st[k], from[k]); });
+    if (from.kitchen) { const k = st.kitchen, o = from.kitchen; k.recipes = miss(k.recipes, o.recipes); const menus = Object.assign({}, k.menus); Object.keys(o.menus || {}).forEach((d) => { menus[d] = Object.assign({}, o.menus[d], menus[d]); }); k.menus = menus; k.shopping = Object.assign({}, o.shopping, k.shopping); k.prefs = Object.assign({}, k.prefs, o.prefs); }
+    return n;
+  };
+  // À l'ouverture, chez la personne qui a créé l'espace : si tout le commun a disparu, on le reprend dans la dernière copie de sécurité qui l'avait.
+  Y.rescue = (state, snaps, role, last) => {
+    if (role !== 'moi') return null;
+    const now = Y.partition(state, true, role).f;
+    for (const sn of snaps) {
+      if (last && sn.at <= last) break;
+      if (/rejoindre/.test(sn.label)) continue;
+      let old; try { old = S.migrate(JSON.parse(sn.data)); } catch (e) { continue; }
+      const f = Y.partition(old, true, role).f; const gone = Y.wiped(f, now); if (!gone) continue;
+      const n = Y.putBack(state, gone); const ds = S.defaultSettings();
+      ['domains', 'availability', 'travaux', 'lunch'].forEach((k) => { if (f.settings[k] !== undefined && JSON.stringify(state.settings[k]) === JSON.stringify(ds[k])) state.settings[k] = f.settings[k]; });
+      return { n, at: sn.at };
+    }
+    return null;
+  };
+
   // Empreinte courte d'un texte (pour savoir si une partie a changé sans tout comparer).
   const hash = (str) => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
     h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
@@ -67,6 +100,7 @@
 
   const device = () => { let d = ls.get(K.device); if (!d) { d = 'd' + Math.random().toString(36).slice(2, 10); ls.set(K.device, d); } return d; };
   let auth = null, db = null, unsubs = [], timer = null, applying = false, lastSynced = {}, snapTaken = false;
+  let ready = {}, joining = false;   // on n'envoie une partie qu'après avoir reçu la version en ligne au moins une fois
   Y.status = { state: 'off', user: null, lastAt: null, message: '' };
   Y.foyer = null;             // { id, owner, members, roles, emails, invites, inviteRoles }
   Y.lastLocalChange = 0;
@@ -127,7 +161,7 @@
 
   // ---- Première connexion sur cet appareil ----
   const hasRealData = () => (S.state.tasks || []).some((t) => !t.demo) || (S.state.events || []).some((e) => !e.demo) || (S.state.posts || []).some((p) => !p.demo);
-  const fetchAll = () => Promise.all([col('u').get(), fid() ? col('f').get() : Promise.resolve(null)]);
+  const fetchAll = () => Promise.all([col('u').get({ source: 'server' }), fid() ? col('f').get({ source: 'server' }) : Promise.resolve(null)]);
   const firstLink = () => {
     const u = uid();
     fetchAll().then(([su, sf]) => {
@@ -143,7 +177,9 @@
         <p><strong>Sur un nouvel appareil, garde celles en ligne.</strong> Garde celles de cet appareil seulement si c’est ici que tu as tout noté récemment.</p>
         <p class="muted small">Dans les deux cas, une copie de sécurité de cet appareil est faite avant (Réglages › Sauvegarde › copies de sécurité).</p>`,
         actions: [
-          { label: 'Garder celles de cet appareil', run: () => { S.pushSnapshot('Avant de remplacer les données en ligne'); lastSynced = {}; ls.set(K.linked + u, '1'); push(true).catch(() => {}); listen(); return true; } },
+          { label: 'Garder celles de cet appareil', run: () => { S.pushSnapshot('Avant de remplacer les données en ligne'); lastSynced = {};
+            if (sf) { const f = JSON.parse(JSON.stringify(parts().f)); applyDocs('f', sf.docs, true); Y.putBack(S.state, f); applying = true; S.save(); applying = false; }   // l'espace commun n'est jamais remplacé, seulement complété
+            ls.set(K.linked + u, '1'); push(true).catch(() => {}); listen(); return true; } },
           { label: 'Garder celles en ligne', kind: 'primary', run: () => { adopt(); return true; } }
         ],
         onClose: () => { if (!ls.get(K.linked + u)) set({ state: 'paused', message: 'Choix à faire : ouvre Réglages › Mes appareils.' }); } });
@@ -192,6 +228,13 @@
   const applyDocs = (kind, docs, force) => {
     let changed = false;
     const inFoyer = !!fid();
+    let keep = null;
+    if (kind === 'f' && !force) {
+      const mine = parts().f, inc = {}; docs.forEach((d) => { if (SPLIT.includes(d.id) || d.id === 'kitchen') try { inc[d.id] = JSON.parse(d.data().json); } catch (e) { /* illisible */ } });
+      const before = {}; Object.keys(inc).forEach((k) => { before[k] = mine[k]; });
+      const gone = Y.wiped(before, inc);
+      if (gone) { keep = JSON.parse(JSON.stringify(gone)); S.pushSnapshot('Avant un espace commun reçu vide'); snapTaken = true; }
+    }
     docs.forEach((d) => {
       const k = d.id; const data = d.data() || {};
       if (EXCLUDE.has(k) || typeof data.json !== 'string') return;
@@ -210,6 +253,7 @@
         const incoming = JSON.parse(S.applyIdMap(data.json, (S.state.settings || {}).idMap));
         if (kind === 'f' && SPLIT.includes(k) && Array.isArray(incoming)) incoming.forEach((x) => { if (x && !isProDomain(S.state, x.domainId)) x.shared = true; });
         if (merged) { S.state[k] = MERGED[k](force ? null : S.state[k], incoming); lastSynced[key] = h; changed = true; return; }
+        if (keep && k === 'settings') { lastSynced[key] = h; return; }   // les réglages d'un espace vidé ne remplacent pas les nôtres
         if (k === 'settings') {
           const before = (S.state.settings.people || []).length;
           const fixed = receiveSettings(kind, incoming, inFoyer, force);
@@ -226,6 +270,7 @@
         lastSynced[key] = h; changed = true;
       } catch (e) { /* fiche illisible : ignorée */ }
     });
+    if (keep) { Y.putBack(S.state, keep); changed = true; }   // renvoyé aux autres juste après
     if (changed) {
       S.state = S.migrate(S.state);
       applying = true; S.save(); S.listeners.forEach((fn) => fn()); applying = false;
@@ -234,39 +279,49 @@
     return changed;
   };
   const listen = () => {
-    stop(); forgetRetired();
+    stop(); if (joining) return; forgetRetired();
+    if (fid()) {
+      const r = Y.rescue(S.state, S.snapshots(), me(), ls.get(K.rescued + uid()));
+      if (r) {
+        ls.set(K.rescued + uid(), r.at); S.state = S.migrate(S.state); applying = true; S.save(); S.listeners.forEach((fn) => fn()); applying = false; Y.lastLocalChange = Date.now();
+        setTimeout(() => QG.ui.modal({ title: 'Données retrouvées', body: `<p>L’espace famille avait été vidé par erreur. J’ai remis <strong>${r.n} éléments</strong> (chantiers, tâches, rendez-vous, recettes) depuis la copie de sécurité du ${QG.U.esc(QG.U.fmtDateTime(r.at))}.</p><p class="muted">Ce qui a été ajouté depuis est gardé. Une tâche supprimée entre-temps a pu revenir.</p>`, actions: [{ label: 'Compris', kind: 'primary' }] }), 300);
+      }
+    }
     const onSnap = (kind) => (snap) => {
       const docs = snap.docChanges().filter((c) => c.type !== 'removed' && !c.doc.metadata.hasPendingWrites).map((c) => c.doc);
       if (applyDocs(kind, docs, false) && Y.status.lastAt) QG.ui.toast(kind === 'f' ? 'Mis à jour par ta famille' : 'Mis à jour depuis un autre appareil', 'info');
+      if (snap.metadata.fromCache) return;   // pas encore la version du serveur
+      ready[kind] = true;
       set({ state: 'ok', lastAt: new Date().toISOString(), message: '' });
       if (kind === 'f') retireShared(docs);
       if (QG.workHours) QG.workHours.update();
       schedule();   // envoie ce qui a été modifié ici pendant que l'appli était hors ligne
     };
     const onErr = (err) => set({ state: 'error', message: Y.message(err) });
-    unsubs.push(col('u').onSnapshot(onSnap('u'), onErr));
+    unsubs.push(col('u').onSnapshot({ includeMetadataChanges: true }, onSnap('u'), onErr));
     // Un autre appareil du même compte peut créer ou rejoindre un foyer : on suit ce repère.
     unsubs.push(metaRef().onSnapshot((m) => {
       const id = m.exists ? m.data().id : null;
       if ((id || null) !== fid()) { if (id) { ls.set(K.foyer + uid(), id); if (m.data().role) ls.set(K.role + uid(), m.data().role); } else ls.del(K.foyer + uid()); listen(); }
     }, () => { /* repère illisible : on garde l'état actuel */ }));
     if (fid()) {
-      unsubs.push(col('f').onSnapshot(onSnap('f'), onErr));
+      unsubs.push(col('f').onSnapshot({ includeMetadataChanges: true }, onSnap('f'), onErr));
       unsubs.push(db.collection('foyers').doc(fid()).onSnapshot((d) => { Y.foyer = d.exists ? Object.assign({ id: d.id }, d.data()) : null; set({}); }, () => {}));
     }
   };
-  const stop = () => { unsubs.forEach((f) => { try { f(); } catch (e) { /* */ } }); unsubs = []; clearTimeout(timer); };
+  const stop = () => { unsubs.forEach((f) => { try { f(); } catch (e) { /* */ } }); unsubs = []; ready = {}; clearTimeout(timer); };
 
   // ---- Envoi ----
   const schedule = () => { clearTimeout(timer); timer = setTimeout(() => push(false).catch(() => {}), 1200); };
   const markShared = () => { if (!fid()) return; const st = S.state; SPLIT.forEach((k) => (st[k] || []).forEach((x) => { if (x.shared !== true && Y.isShared(st, k, x, me())) x.shared = true; })); };
   const push = (all) => {
-    if (!uid() || !db) return Promise.resolve();
+    if (!uid() || !db || (joining && !all)) return Promise.resolve();
     markShared();
     const batch = db.batch(); const pending = {}; let n = 0; const tooBig = [];
     const p = parts();
     ['u', 'f'].forEach((kind) => {
-      if (kind === 'f' && !fid()) return;
+      if (kind === 'f' && (!fid() || joining)) return;
+      if (!all && !ready[kind]) return;
       Object.keys(p[kind]).forEach((k) => {
         const json = JSON.stringify(p[kind][k] === undefined ? null : p[kind][k]); const h = hash(json), key = kind + '/' + k;
         if (!all && h === lastSynced[key]) return;
@@ -317,6 +372,7 @@
       const data = d.data();
       if (!(data.invites || []).includes(email)) throw { code: 'not-invited' };
       const role = (data.inviteRoles || {})[mailKey(email)] || 'conjoint';
+      joining = true; stop();   // rien ne part ni n'arrive tant que l'espace commun n'est pas reçu en entier
       return ref.update({ ['members.' + u]: true, ['roles.' + u]: role, ['emails.' + u]: email }).then(() => role);
     }).then((role) => metaRef().set({ id, role }).then(() => role))
       .then((role) => {
@@ -331,7 +387,8 @@
         S.state.settings.currentPerson = me(); S.save();
         ls.set(K.linked + u, '1');
         return push(true);
-      }).then(() => { listen(); S.listeners.forEach((fn) => fn()); QG.ui.toast('Tu as rejoint l’espace famille.', 'success'); });
+      }).then(() => { joining = false; listen(); S.listeners.forEach((fn) => fn()); QG.ui.toast('Tu as rejoint l’espace famille.', 'success'); })
+      .catch((err) => { const was = joining; joining = false; if (was && ls.get(K.linked + u)) listen(); throw err; });
   };
   Y.personName = (id) => { const p = (S.state.settings.people || []).find((x) => x.id === id); return p ? p.name : id; };
   Y.inFoyer = () => !!fid();
