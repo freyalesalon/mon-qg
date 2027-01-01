@@ -2,7 +2,7 @@
 (function (QG) {
   'use strict';
   const U = QG.U, ui = QG.ui, S = QG.store;
-  QG.VERSION = '3.31 (rayons de recettes)';
+  QG.VERSION = '3.31.1 (journée sur téléphone)';
 
   const section = (id, title, icon, content, intro = '') => `
     <section class="card settings-card" id="${id}">

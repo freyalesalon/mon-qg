@@ -434,6 +434,19 @@ async function step(name, fn) {
     assert.ok(ok, 'session dans l’agenda du conjoint et tâche d’achat créée');
   });
 
+  await step('journée sur téléphone : rendez-vous et tâches mêlés dans l’ordre, pleine largeur, titres entiers', async () => {
+    const vp = page.viewportSize(); await page.setViewportSize({ width: 390, height: 844 });
+    const ids = await page.evaluate(() => { const S = QG.store, U = QG.U, st = S.state, d = U.today(); const k = QG.planner.key(d, st.settings.currentPerson); window.__plan = st.plans[k];
+      const t = S.normTask({ title: 'Zz une tâche au titre vraiment très long qui doit rester lisible en entier' }); const e = S.normEvent({ title: 'Zz rendez-vous', date: d, start: '11:30', end: '12:00' }); st.tasks.push(t); st.events.push(e);
+      st.plans[k] = { items: [{ type: 'task', taskId: t.id, start: '10:00', end: '10:20' }] }; S.commit(); return [t.id, e.id, k]; });
+    await page.goto(URL + '#/aujourdhui?vue=jour'); await page.locator('.dl-task', { hasText: 'Zz' }).waitFor();
+    assert.strictEqual(await page.locator('.day-grid:visible').count(), 0);
+    const l = await page.locator('.day-list li').allInnerTexts(); assert.ok(l.findIndex((x) => x.includes('Zz une')) < l.findIndex((x) => x.includes('Zz rendez-vous')));
+    const g = await page.locator('.dl-task', { hasText: 'Zz' }).evaluate((b) => [b.scrollHeight <= b.clientHeight + 1, b.scrollWidth <= b.clientWidth + 1, b.clientWidth > 240, document.documentElement.scrollWidth <= innerWidth]); assert.deepStrictEqual(g, [true, true, true, true]);
+    await page.setViewportSize(vp); await page.locator('.day-grid').waitFor(); assert.strictEqual(await page.locator('.day-list:visible').count(), 0);
+    await page.evaluate(([t, e, k]) => { const st = QG.store.state; st.tasks = st.tasks.filter((x) => x.id !== t); st.events = st.events.filter((x) => x.id !== e); if (window.__plan) st.plans[k] = window.__plan; else delete st.plans[k]; QG.store.commit(); }, ids);
+  });
+
   await step('recettes : rayons, recherche, sélection, sous-groupes, corriger l’ingrédient', async () => {
     const ids = await page.evaluate(() => { const K = QG.kitchen; const k = QG.store.state.kitchen; const keep = k.recipes; window.__keep = keep;
       const mk = (name, category, ing) => K.normRecipe({ name, category, ingredients: ing.map((n) => ({ name: n, qty: null, unit: '' })) });

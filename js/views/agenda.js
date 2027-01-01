@@ -65,10 +65,17 @@
           const t = S.task(i.taskId);
           return `<button type="button" class="ev-block ev-task ${h < 50 ? 'is-short' : ''} ${t.status === 'terminee' ? 'is-done' : ''}" style="top:${top}px;height:${h}px" data-action="task-edit" data-id="${t.id}"><span class="ev-time">Tâche proposée</span><span class="ev-title">${U.esc(t.title)}</span></button>`;
         }).join('');
+        // Téléphone : une seule liste pleine largeur, rendez-vous et tâches mêlés dans l'ordre des heures.
+        const now = U.nowMin();
+        const rows = timed.map((e) => ({ s: U.toMin(e.start), o: 0, h: `<li><span class="dl-h"><b>${e.start}</b><small>${e.end}</small></span><button type="button" class="dl-c dl-ev ${S.eventDone(e.id, date) ? 'is-done' : ''}" style="${ui.evStyle(e)}" data-action="event-edit" data-id="${e.id}" data-date="${date}"><b>${U.esc(e.title)}</b>${e.location ? `<small>${U.esc(e.location)}</small>` : ''}<span class="ev-meta">${whoDots(e)}${e.demo ? '<span class="chip chip-demo">Exemple</span>' : ''}</span></button></li>` }))
+          .concat(planItems.map((i) => { const t = S.task(i.taskId); return { s: U.toMin(i.start), o: 1, h: `<li><span class="dl-h"><b>${i.start}</b><small>${i.end}</small></span><button type="button" class="dl-c dl-task ${t.status === 'terminee' ? 'is-done' : ''}" data-action="task-edit" data-id="${t.id}"><b>${U.esc(t.title)}</b><small>Tâche proposée</small></button></li>` }; }));
+        if (date === today && rows.length) rows.push({ s: now, o: 2, h: `<li class="dl-now"><span>${U.toHHMM(now)}</span></li>` });
+        const dayList = rows.length ? `<ul class="day-list">${rows.sort((a, b) => a.s - b.s || a.o - b.o).map((x) => x.h).join('')}</ul>` : '';
         const nowLine = date === today && U.nowMin() > DAY_START && U.nowMin() < DAY_END ? `<div class="now-line" style="top:${(U.nowMin() - DAY_START) * PX_PER_MIN}px" aria-hidden="true"></div>` : '';
         body = `
           ${conflicts.length ? `<div class="hint-box hint-warn">${ui.icon('alert')}<span>Conflit horaire : ${conflicts.map(([a, b]) => `« ${U.esc(a.title)} » (${a.start}–${a.end}) et « ${U.esc(b.title)} » (${b.start}–${b.end})`).join(' ; ')}.</span></div>` : ''}
           ${allDay.length ? `<ul class="allday-list">${allDay.map((e) => `<li><button type="button" class="chip chip-allday" style="${ui.evStyle(e)}" data-action="event-edit" data-id="${e.id}" data-date="${date}">${U.esc(e.title)}</button></li>`).join('')}</ul>` : ''}
+          ${dayList}
           <div class="day-grid">
             <div class="day-hours">${hours.map((m) => `<div class="hour" style="height:${60 * PX_PER_MIN}px"><span>${U.toHHMM(m)}</span></div>`).join('')}</div>
             <div class="day-cols ${planItems.length ? 'has-tasks' : ''}">
