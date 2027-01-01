@@ -65,6 +65,7 @@
       <div class="ed-toolbar">
         <button type="button" class="btn btn-primary" data-action="post-new">${ui.icon('plus')}Nouvelle publication</button>
         <button type="button" class="btn btn-soft" data-action="ed-prompt">${ui.icon('copy')}Consigne pour mon IA</button>
+        ${QG.instaButton()}
         <button type="button" class="btn btn-soft" data-action="ed-paste">${ui.icon('upload')}Coller une réponse de ChatGPT / Claude</button>
         <button type="button" class="btn btn-soft" data-action="ed-rhythm">${ui.icon('settings')}Rythme</button>
         <button type="button" class="btn btn-ghost" data-action="ed-unplan-all">${ui.icon('repeat')}Tout remettre en idées</button>
@@ -87,7 +88,7 @@
   const themeTone = (st, theme) => { const i = themes(st).findIndex((t) => U.norm(t) === U.norm(theme || '')); return i < 0 ? 'x' : String(i % 4); };
   const ideaCard = (st, p) => `<li class="idea tone-${themeTone(st, p.theme)}">
       <button type="button" class="idea-title" data-action="post-edit" data-id="${p.id}">${U.esc(p.subject || 'Sans sujet')}</button>
-      <span class="idea-meta">${p.format ? `<span class="chip chip-soft">${U.esc(fmtLabel(p.format))}</span>` : ''}${p.variantOf ? `<span class="chip chip-win">${ui.icon('star', 'ic-inline')}variante</span>` : ''}${ui.demoBadge(p)}</span>
+      <span class="idea-meta">${QG.instaLink(p.link)}${p.format ? `<span class="chip chip-soft">${U.esc(fmtLabel(p.format))}</span>` : ''}${p.variantOf ? `<span class="chip chip-win">${ui.icon('star', 'ic-inline')}variante</span>` : ''}${ui.demoBadge(p)}</span>
       <span class="idea-btns">${p.posted ? '' : `<button type="button" class="shoot-btn ${p.shootDate ? 'is-set' : ''}" data-action="post-shoot" data-id="${p.id}">${ui.icon('photo')}${p.shootDate ? `${E.shootLabel(p)} ${U.esc(U.fmtShort(p.shootDate))}` : `${E.shootLabel(p)} le…`}</button>`}<button type="button" class="btn btn-soft btn-sm idea-place" data-action="idea-place" data-id="${p.id}">${ui.icon('calendar')}Placer</button>
       <button type="button" class="btn btn-ghost btn-sm" data-action="idea-done" data-id="${p.id}" title="Déjà postée, ou je ne veux plus la voir">${ui.icon('check')}Déjà fait</button></span>
     </li>`;

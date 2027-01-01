@@ -19,7 +19,7 @@
         <button type="button" class="wish-grip" data-grip="wish" aria-label="Déplacer : ${U.esc(x.text)} (flèches haut et bas)" title="Faire glisser pour déplacer">${ui.icon('grip')}</button>
         <button type="button" class="wish-check" data-action="wish-toggle" data-id="${x.id}" aria-pressed="${!!x.done}" aria-label="${x.done ? 'Pas encore fait' : 'Fait'} : ${U.esc(x.text)}">${ui.icon('check')}</button>
         <button type="button" class="wish-t" data-action="wish-edit" data-id="${x.id}"><span>${U.esc(x.text)}</span>${x.cost ? `<em>${euro(x.cost)}</em>` : ''}${x.by && x.by !== me() ? `<em>idée de ${U.esc(S.personName(x.by))}</em>` : ''}${x.done && x.doneAt ? `<em>vécu le ${U.esc(U.fmtShort(x.doneAt))}</em>` : ''}</button>
-        ${x.done ? '' : t ? `<button type="button" class="wish-cal is-on" data-action="task-edit" data-id="${t.id}" aria-label="Dans l’agenda : ${U.esc(t.title)}" title="${U.esc(t.title)}">${ui.icon('calendar')}${t.plannedDate ? `<small>${U.esc(U.fmtDM(t.plannedDate))}</small>` : ''}</button>`
+        ${QG.instaLink(x.link)}${x.done ? '' : t ? `<button type="button" class="wish-cal is-on" data-action="task-edit" data-id="${t.id}" aria-label="Dans l’agenda : ${U.esc(t.title)}" title="${U.esc(t.title)}">${ui.icon('calendar')}${t.plannedDate ? `<small>${U.esc(U.fmtDM(t.plannedDate))}</small>` : ''}</button>`
           : `<button type="button" class="wish-cal" data-action="wish-plan" data-id="${x.id}" aria-label="Mettre dans l’agenda : ${U.esc(x.text)}" title="Mettre dans l’agenda">${ui.icon('calendar')}</button>`}
       </li>`;
     };
@@ -34,7 +34,7 @@
     };
     const sugg = SUGG.filter((g) => !lists.some((c) => U.norm(c.t) === U.norm(g.t)));
     return `
-      <div class="wish-intro"><p class="wish-script">la vie qu’on s’offre</p></div>
+      <div class="wish-intro"><p class="wish-script">la vie qu’on s’offre</p>${QG.instaButton()}</div>
       <div class="wish-grid">${lists.map(card).join('')}
         <section class="wish wish-new"><button type="button" class="wish-new-btn" data-action="wish-cat">${ui.icon('plus')}<span>Nouvelle liste</span></button>
           ${sugg.length ? `<div class="wish-sugg">${sugg.map((g) => `<button type="button" class="chip" data-action="wish-cat-quick" data-t="${U.esc(g.t)}" data-i="${g.i}" data-tone="${g.tone}" data-priv="${g.priv ? 1 : ''}">${ui.icon(g.priv ? 'lock' : g.i)}${U.esc(g.t)}</button>`).join('')}</div>` : ''}

@@ -29,7 +29,7 @@
     finances: { title: 'Finances', eyebrow: 'Budget', icon: 'wallet', domains: [], phase: 3,
       coming: [] },
     bienetre: { title: 'Bien-être', eyebrow: 'Pour toi', icon: 'leaf', domains: ['bienetre'], phase: 2,
-      coming: ['Routines de renforcement musculaire, marche facultative', 'Équitation reprise depuis l’agenda'] }
+      coming: [] }
   };
 
   Object.keys(SPACES).forEach((key) => {

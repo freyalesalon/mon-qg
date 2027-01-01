@@ -107,6 +107,7 @@
     vision: S.emptyVision(),
     wishes: { items: [], cats: [], budget: '' },       // envies : mes listes privées (cadenas)
     famWishes: { items: [], cats: [], gone: {} },      // envies : listes communes à toute la famille
+    insta: { items: [], seen: {} },   // posts Instagram enregistrés, à trier (privé), voir js/insta.js
     workHours: {},         // horaires de travail partagés (plages sans détail), voir js/work-hours.js
     weekNotes: {}          // { lundi: { priorities: [{ id, text, done }], note } } (planner)
   });

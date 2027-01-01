@@ -12,7 +12,7 @@ function load(fakeNow) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ['util', 'recurrence', 'store', 'demo', 'planner', 'cycle', 'business', 'editorial', 'review', 'salon-feed', 'horse', 'works', 'kitchen', 'affirmations', 'organize', 'reframe', 'school-holidays', 'wishes-data', 'work-hours']) {
+  for (const f of ['util', 'recurrence', 'store', 'demo', 'planner', 'cycle', 'business', 'editorial', 'review', 'salon-feed', 'horse', 'works', 'kitchen', 'affirmations', 'organize', 'reframe', 'school-holidays', 'wishes-data', 'work-hours', 'insta']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' });
   }
   ctx.QG.U._fakeNow = fakeNow;
@@ -1084,6 +1084,19 @@ test('cuisine : le conjoint par défaut, repas à venir compris, choix suivants 
   const o = S.migrate({ kitchen: { recipes: [], prefs: { cook: 'moi' }, menus: { '2026-12-10': { diner: meal('moi') }, '2026-12-18': { diner: meal('moi') } } } });
   assert.strictEqual(o.kitchen.prefs.cook, 'conjoint'); assert.strictEqual(o.kitchen.menus['2026-12-18'].diner.cook, undefined); assert.strictEqual(o.kitchen.menus['2026-12-10'].diner.cook, 'moi');
   o.kitchen.menus['2026-12-18'].diner.cook = 'moi'; assert.strictEqual(S.migrate(o).kitchen.menus['2026-12-18'].diner.cook, 'moi');
+});
+test('posts Instagram : ancien et nouveau format, collections, accents, jamais réimportés une fois triés', () => {
+  const { QG } = load(NOW); const I = QG.insta; const u = (c, k = 'reel') => `https://www.instagram.com/${k}/${c}/`; const j = (x) => JSON.parse(JSON.stringify(x));
+  const old = I.fromJson({ saved_saved_media: [{ title: 'nail.art', string_map_data: { 'Saved on': { href: u('AAAAA1'), timestamp: 1790000000 } } }, { title: 'chef', string_map_data: { 'Saved on': { href: u('BBBBB2', 'p'), timestamp: 1780000000 } } }] });
+  assert.deepStrictEqual(j(old[0]), { c: 'AAAAA1', k: 'reel', by: 'nail.art', t: '', col: '', at: 1790000000000 }); assert.strictEqual(old.length, 2);
+  const neu = I.fromJson([{ timestamp: 1788756559, media: [], label_values: [{ label: 'URL', value: u('AAAAA1') }, { label: 'Caption', value: 'Pose d\u00c3\u00a9licate en gel. #nails' }, { title: 'Hashtags', dict: [{ dict: [{ label: 'Name', value: 'nails' }] }] }, { title: 'Owner', dict: [{ dict: [{ label: 'URL', value: 'https://linktr.ee/x' }, { label: 'Name', value: 'Nail Art Studio' }, { label: 'Username', value: 'nail.art' }] }] }] }]);
+  assert.strictEqual(neu.length, 1); assert.strictEqual(neu[0].by, 'nail.art'); assert.strictEqual(neu[0].t, 'Pose délicate en gel. #nails'); assert.strictEqual(I.title(neu[0]), 'Pose délicate en gel.');
+  const col = I.fromJson({ saved_saved_collections: [{ title: 'Collection', string_map_data: { Name: { value: 'Recettes' }, 'Creation Time': { timestamp: 1700000000 } } }, { string_map_data: { Name: { href: u('BBBBB2', 'p'), value: 'chef' }, 'Added Time': { timestamp: 1780000000 } } }] }, true);
+  assert.strictEqual(col[0].by, 'chef'); assert.ok(['Recettes', 'Collection'].includes(col[0].col)); assert.strictEqual(col[0].col, 'Recettes');
+  const all = I.join([old, neu, col]); assert.strictEqual(all.length, 2); assert.strictEqual(all.find((x) => x.c === 'AAAAA1').t, 'Pose délicate en gel. #nails'); assert.strictEqual(all.find((x) => x.c === 'BBBBB2').col, 'Recettes');
+  const st = {}; assert.strictEqual(I.add(st, all, 1785000000000).added, 1); assert.strictEqual(I.add(st, all).added, 1);
+  const t = I.take(st, ['AAAAA1']); assert.strictEqual(st.insta.items.length, 1); assert.strictEqual(I.add(st, all).added, 0); I.putBack(st, t); assert.strictEqual(st.insta.items.length, 2);
+  assert.strictEqual(I.safeLink('javascript:alert(1)//https://www.instagram.com/p/AAAAA1/'), ''); assert.strictEqual(I.fix('déjà 💅'), 'déjà 💅');
 });
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);

@@ -511,6 +511,36 @@ async function step(name, fn) {
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'salon.png') });
   });
 
+  await step('posts Instagram : archive .zip et page HTML importées, rangées dans les idées et les envies, puis annulées', async () => {
+    const zlib = require('zlib'); const u = (c) => `https://www.instagram.com/reel/${c}/`;
+    const zip = (files) => { const loc = [], cen = []; let off = 0; files.forEach(([n, t]) => { const name = Buffer.from(n), raw = Buffer.from(t), z = zlib.deflateRawSync(raw); const h = Buffer.alloc(26); h.writeUInt16LE(20, 0); h.writeUInt16LE(8, 4); h.writeUInt32LE(z.length, 14); h.writeUInt32LE(raw.length, 18); h.writeUInt16LE(name.length, 22);
+      const l = Buffer.concat([Buffer.from('504b0304', 'hex'), h, name, z]); const c = Buffer.alloc(14); c.writeUInt32LE(off, 10); loc.push(l); cen.push(Buffer.concat([Buffer.from('504b01021400', 'hex'), h, c, name])); off += l.length; });
+      const cd = Buffer.concat(cen), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16); return Buffer.concat([...loc, cd, e]); };
+    const now = Math.floor(Date.now() / 1000);
+    const rec = (c, by, cap) => ({ timestamp: now - 86400, media: [], label_values: [{ label: 'URL', value: u(c) }, { label: 'Caption', value: cap }, { title: 'Owner', dict: [{ dict: [{ label: 'Username', value: by }] }] }] });
+    await page.goto(URL + '#/insta');
+    await page.locator('#ig-file').setInputFiles({ name: 'instagram.zip', mimeType: 'application/zip', buffer: zip([['your_instagram_activity/messages/x.json', '{}'], ['your_instagram_activity/saved/saved_posts.json', JSON.stringify([rec('CODE001', 'nail.pro', 'Trois erreurs de limage'), rec('CODE002', 'chef.test', 'Le meilleur pad thaï')])]]) });
+    await page.getByRole('button', { name: 'Importer', exact: true }).click(); await page.locator('.ig-row').nth(1).waitFor();
+    await page.locator('#ig-file').setInputFiles({ name: 'saved_posts.html', mimeType: 'text/html', buffer: Buffer.from(`<main><div><div>voyage.test</div><table><tr><td>Caption</td></tr><tr><td>Une cabane dans les bois près du lac</td></tr></table><a href="${u('CODE003')}">${u('CODE003')}</a></div><div><div>autre</div><a href="${u('CODE004')}">x</a></div></main>`) });
+    await page.getByRole('button', { name: 'Importer', exact: true }).click(); await page.locator('.ig-row').nth(3).waitFor();
+    await page.locator('.ig-row', { hasText: 'Une cabane dans les bois' }).filter({ hasText: '@voyage.test' }).waitFor();
+    if (SHOTS) { await page.waitForTimeout(300); await page.locator('.ig-row input').first().check(); await page.screenshot({ path: path.join(SHOTS, 'insta.png') }); await page.locator('.ig-row input').first().uncheck(); }
+    await page.locator('.ig-row', { hasText: 'Trois erreurs' }).locator('input').check(); await page.getByRole('button', { name: 'Réseaux', exact: true }).click(); await page.getByRole('button', { name: 'Ajouter aux idées' }).click();
+    await page.locator('.ig-row', { hasText: 'pad thaï' }).locator('input').check(); await page.getByRole('button', { name: 'Nos envies', exact: true }).click(); await page.locator('.modal [name=cat], [role=dialog] [name=cat]').selectOption('recettes'); await page.getByRole('dialog').getByRole('button', { name: 'Ajouter', exact: true }).click();
+    assert.deepStrictEqual(await page.evaluate(() => [QG.store.state.posts.filter((p) => p.link).map((p) => p.subject + '|' + p.date), QG.store.state.famWishes.items.filter((x) => x.link).map((x) => x.cat), QG.store.state.insta.items.length]), [['Trois erreurs de limage|null'], ['recettes'], 2]);
+    await page.locator('.ig-row', { hasText: 'Une cabane' }).locator('input').check(); await page.getByRole('button', { name: 'Écarter' }).click(); await page.waitForFunction(() => QG.store.state.insta.items.length === 1);
+    await page.locator('.toast', { hasText: 'écarté' }).getByText('Annuler').click(); await page.waitForFunction(() => QG.store.state.insta.items.length === 2);
+    await page.goto(URL + '#/objectifs?vue=envies'); await page.locator('.wish .ig-link').waitFor();
+  });
+
+  await step('bouger : cocher depuis l’accueil, voir la semaine dans Bien-être, décocher', async () => {
+    await page.goto(URL + '#/aujourdhui'); await page.getByRole('button', { name: 'Renfo : fait aujourd’hui' }).click(); await page.locator('.hab.is-done', { hasText: '1 sur 2' }).waitFor();
+    if (SHOTS) { await page.waitForTimeout(5000); await page.screenshot({ path: path.join(SHOTS, 'bouger-accueil.png') }); }
+    await page.locator('a.hab-l', { hasText: 'Renfo' }).click(); await page.locator('.mv-d.is-on.is-today').waitFor(); await page.locator('.mv-tiny summary').click();
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'bouger.png') });
+    await page.locator('.mv-d.is-on').click(); await page.waitForFunction(() => !document.querySelector('.mv-d.is-on'));
+  });
+
   await step('chantiers absents des objectifs ; leurs étapes et achats absents du ménage', async () => {
     await page.goto(URL + '#/objectifs'); await page.locator('.page-head, h1').first().waitFor();
     assert.strictEqual(await page.locator('.project-card', { hasText: 'Repeindre le couloir' }).count(), 0);

@@ -221,14 +221,15 @@
   // ---------- Routines en ronds à toucher ----------
   H.routines = (routines, doneRoutines, weekMode) => {
     const all = routines.concat(doneRoutines);
-    if (!all.length) return `<section class="w w-rout"><span class="w-k">Routines</span><p class="w-empty">Rien de prévu</p></section>`;
+    const moves = QG.moves ? QG.moves.home(S.state.settings.currentPerson) : '';
+    if (!all.length && !moves) return `<section class="w w-rout"><span class="w-k">Routines</span><p class="w-empty">Rien de prévu</p></section>`;
     const kid = (t) => { const ids = S.peopleOf(t); return ids.length > 1 || ids[0] !== S.state.settings.currentPerson ? ids.map(S.personName).join(' + ') : ''; };
     return `<section class="w w-rout"><span class="w-k">Routines</span>
       <ul class="habits">${all.map((t) => {
         const done = t.status === 'terminee';
         return `<li class="hab ${done ? 'is-done' : ''}"><button type="button" class="hab-b" data-action="task-toggle" data-id="${t.id}" aria-pressed="${done}" aria-label="${done ? 'Fait' : 'Faire'} : ${U.esc(t.title)}">${ui.icon(done ? 'check' : H.taskIcon(t))}</button>
           <button type="button" class="hab-l" data-action="task-edit" data-id="${t.id}">${U.esc(t.title.replace(/\s*\(exemple\)\s*/i, ''))}</button>${kid(t) ? `<span class="hab-who">${U.esc(kid(t))}</span>` : ''}</li>`;
-      }).join('')}</ul></section>`;
+      }).join('')}${moves}</ul></section>`;
   };
 
   // ---------- Réseaux : les 2 prochaines publications ----------
