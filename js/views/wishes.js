@@ -48,9 +48,9 @@
     if (!D.canMove(st, x, k, me())) { ui.toast(`C’est l’idée de ${S.personName(x.by)} : elle reste dans une liste commune.`); QG.render(); return; }
     const go = () => { D.move(S.state, x, k, beforeId); S.commit(); };
     if (D.isPrivate(st, x) && !to.priv) {
-      let ok = false;
+      QG.render();   // l'envie reprend sa place tant que le partage n'est pas confirmé
       ui.modal({ title: 'Partager cette envie ?', body: `<p class="lead-text">« ${U.esc(x.text)} » est dans une liste privée. Dans « ${U.esc(to.t)} », toute la famille la verra${x.note ? ', avec ta note' : ''}.</p>`,
-        actions: [{ label: 'Laisser en privé' }, { label: 'Partager', kind: 'primary', run: () => { ok = true; go(); return true; } }], onClose: () => { if (!ok) QG.render(); } });
+        actions: [{ label: 'Laisser en privé' }, { label: 'Partager', kind: 'primary', run: () => { go(); return true; } }] });
       return;
     }
     go();

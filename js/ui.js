@@ -123,7 +123,8 @@
     }));
     const first = modal.querySelector('input:not([type=hidden]), select, textarea, button.btn-primary');
     if (onMount) onMount(modal);
-    setTimeout(() => (first || modal).focus(), 30);
+    // Ne reprend pas le curseur si on écrit déjà dans la fenêtre.
+    setTimeout(() => { if (modal.isConnected && !modal.contains(document.activeElement)) (first || modal).focus(); }, 30);
     return modal;
   };
   ui.closeModal = () => {

@@ -144,4 +144,4 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `finance` et `settings.horse` ne sont plus partagés (`RETIRED`) : copie privée enregistrée chez la personne `moi`, puis fiche retirée de l'espace commun ; effacés des appareils des autres membres. `js/sheet-feed.js` supprimé.
 - `S.fixPeople` : une fiche par personne, données rattachées (`S.remapIds`). Un envoi d'une ancienne version qui rajoute des doublons est nettoyé sans être renvoyé.
 - Chantiers : `S.goals()` les exclut des objectifs, `S.isWorksTask()` exclut leurs étapes et achats du ménage. Un objectif du domaine Maison créé depuis Objectifs reste un objectif (`chantier: null`).
-- `index.html` : les fichiers portent `?v=3.22`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
+- `index.html` : les fichiers portent `?v=3.22.1`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.

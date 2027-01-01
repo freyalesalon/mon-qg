@@ -479,6 +479,11 @@ async function step(name, fn) {
     await page.getByRole('dialog').getByText('toute la famille la verra').waitFor();
     await page.getByRole('dialog').getByRole('button', { name: 'Laisser en privé' }).click();
     assert.ok(await page.evaluate(() => QG.store.state.wishes.items.some((i) => i.text === 'Écharpe') && !JSON.stringify(QG.store.state.famWishes).includes('Écharpe')));
+    await page.setViewportSize({ width: 1366, height: 1300 });   // glisser hors d'une liste privée : rien ne bouge sans confirmation
+    await drag('[data-list=cadeaux] li .wish-grip', '[data-list=livres] li:nth-child(1)', 0.2);
+    await page.getByRole('dialog').getByRole('button', { name: 'Laisser en privé' }).click();
+    assert.deepStrictEqual(await names('cadeaux'), ['Écharpe']); assert.deepStrictEqual(await names('livres'), ['Roman A', 'Roman B']);
+    await page.setViewportSize({ width: 1366, height: 900 });
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'envies.png'), fullPage: true });
     await page.locator('[data-list=livres] li:nth-child(1) [data-action=wish-plan]').click();
     assert.strictEqual(await page.inputValue('#wish-plan [name=title]'), 'Acheter : Roman A');
