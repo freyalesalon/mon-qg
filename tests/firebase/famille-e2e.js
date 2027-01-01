@@ -58,6 +58,17 @@ const APP = 'file:///home/user/mon-qg/index.html';
   const r2 = await conjoint.evaluate((u) => firebase.firestore().collection('users').doc(u).collection('parts').get().then(() => 'LU !').catch((e) => e.code), moiUid);
   assert.strictEqual(r2, 'permission-denied'); console.log('5. le conjoint lit l’espace perso de moi :', r2);
 
+  // Menu d'un membre : ni travail, ni finances, ni pages perso ; celui de moi ne change pas
+  const menu = (p) => p.evaluate(() => [...document.querySelectorAll('#sidebar [data-nav]')].map((e) => e.textContent.trim()).join(', '));
+  assert.strictEqual(await menu(conjoint), 'Agenda, Mes tâches, Menus, Recettes, Nos envies, Famille, Ménage, Chantiers, Réglages'); assert.ok((await menu(moi)).includes('Le salon'));
+  assert.strictEqual(await conjoint.evaluate(() => [...document.querySelectorAll('#bottombar a')].map((e) => e.textContent.trim()).join(', ')), 'Agenda, Mes tâches, Menus, Recettes');
+  for (const h of ['#/freya?onglet=salon', '#/finances', '#/bienetre', '#/objectifs', '#/objectifs?vue=vision']) { await conjoint.goto(APP + h); await conjoint.waitForTimeout(150); assert.strictEqual(await conjoint.evaluate(() => QG.route.name), 'aujourdhui', h); }
+  for (const h of ['#/reglages', '#/cuisine?onglet=menus', '#/cuisine?onglet=recettes', '#/objectifs?vue=envies', '#/maison?onglet=menage', '#/maison?onglet=chantiers', '#/famille', '#/taches']) { await conjoint.goto(APP + h); await conjoint.waitForTimeout(150); const t = await conjoint.evaluate(() => [QG.route.name, document.getElementById('view').innerText]); assert.ok(h.includes(t[0]), h); assert.ok(!/agenda du salon|Freya Salon/i.test(t[1]), h); }
+  await conjoint.goto(APP + '#/aujourdhui'); await conjoint.reload(); await conjoint.waitForTimeout(800); assert.ok((await menu(conjoint)).startsWith('Agenda'));
+  if (process.argv[2]) await conjoint.screenshot({ path: process.argv[2] + '/membre.png', fullPage: true });
+  await conjoint.waitForFunction(() => QG.sync.status.state === 'ok' && QG.sync.status.lastAt, null, { timeout: 15000 });
+  console.log('   menu du conjoint réduit, le mien inchangé');
+
   // le conjoint ajoute une tâche pour moi + coche les poubelles → moi reçoit, sans perdre ses tâches privées
   await conjoint.evaluate(() => { const S = QG.store; S.addTask({ title: 'Appeler le plombier', ownerId: 'moi', domainId: 'maison' }); const t = S.state.tasks.find((x) => x.title === 'Sortir les poubelles'); S.updateTask(t.id, { status: 'terminee', doneAt: new Date().toISOString() }); S.commit(); });
   await moi.waitForFunction(() => QG.store.state.tasks.some((t) => t.title === 'Appeler le plombier'), null, { timeout: 15000 });

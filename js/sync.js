@@ -144,7 +144,7 @@
     set({ state: 'connecting' });
     auth.onAuthStateChanged((u) => {
       stop(); Y.foyer = null;
-      if (!u) { set({ state: 'off', user: null, message: '' }); return; }
+      if (!u) { ls.del('monqg:menu'); set({ state: 'off', user: null, message: '' }); return; }
       set({ user: { uid: u.uid, email: u.email }, state: 'connecting', message: '' });
       loadHashes(u.uid);
       metaRef(u.uid).get().then((m) => {
@@ -278,8 +278,11 @@
     saveHashes();
     return changed;
   };
+  // Menu réduit pour les membres invités ; gardé sur l'appareil pour s'afficher dès l'ouverture.
+  const menuRole = () => { const was = ls.get('monqg:menu'), now = fid() && me() !== 'moi' ? 'membre' : null; if (now) ls.set('monqg:menu', now); else ls.del('monqg:menu'); if (was !== now && QG.render && S.state) QG.render(); };
+  Y.isMember = () => ls.get('monqg:menu') === 'membre';
   const listen = () => {
-    stop(); if (joining) return; forgetRetired();
+    stop(); if (joining) return; menuRole(); forgetRetired();
     if (fid()) {
       const r = Y.rescue(S.state, S.snapshots(), me(), ls.get(K.rescued + uid()));
       if (r) {

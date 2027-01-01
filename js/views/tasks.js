@@ -3,7 +3,7 @@
   'use strict';
   const U = QG.U, ui = QG.ui, S = QG.store;
   // Lien direct vers la recette d'une tâche de cuisine (avec le bon nombre de personnes).
-  QG.classifyBubbles = (t) => `<span class="tclass">${S.state.settings.domains.slice(0, 4).map((x) => `<button type="button" class="tcl" style="--dc:${U.esc(x.color)}" data-action="task-classify" data-id="${t.id}" data-domain="${x.id}" title="Classer dans ${U.esc(x.name)}" aria-label="Classer dans ${U.esc(x.name)}">${ui.icon(ui.domainIcon(x.id))}</button>`).join('')}
+  QG.classifyBubbles = (t) => `<span class="tclass">${ui.domains().slice(0, 4).map((x) => `<button type="button" class="tcl" style="--dc:${U.esc(x.color)}" data-action="task-classify" data-id="${t.id}" data-domain="${x.id}" title="Classer dans ${U.esc(x.name)}" aria-label="Classer dans ${U.esc(x.name)}">${ui.icon(ui.domainIcon(x.id))}</button>`).join('')}
       <button type="button" class="tcl" data-action="task-edit" data-id="${t.id}" title="Autre domaine, date…" aria-label="Classer : autres choix">${ui.icon('more')}</button></span>`;
   QG.recipeLink = (t) => `<a class="t-recipe" href="#/cuisine?onglet=recettes&recette=${encodeURIComponent(t.recipeId)}${t.recipeServings ? '&pers=' + t.recipeServings : ''}" title="Voir la recette">${ui.icon('pot')}Recette</a>`;
 
@@ -309,7 +309,7 @@
 
   // Bulles de saisie rapide (domaine, jour, taille, étoile, importante) : page Mes tâches et bouton +.
   QG.quickBubbles = (preset = {}) => {
-    const p = { domaine: preset.domain || '' }; const doms = S.state.settings.domains; const when = preset.when || '';
+    const p = { domaine: preset.domain || '' }; const doms = ui.domains(); const when = preset.when || '';
     return `<div class="tq-opts">
           <span class="chip-radios tq-doms" role="radiogroup" aria-label="Domaine">${doms.map((d) => `<label class="chip-radio tq-dom" style="--dc:${U.esc(d.color)}" title="${U.esc(d.name)}"><input type="radio" name="domainId" value="${d.id}" ${p.domaine === d.id ? 'checked' : ''} aria-label="${U.esc(d.name)}"><span>${ui.icon(ui.domainIcon(d.id))}</span></label>`).join('')}</span>
           <i class="tq-sep"></i>
@@ -348,7 +348,7 @@
       const link = (extra) => '#/taches?' + Object.entries(Object.assign({}, p, extra)).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 
       // Saisie rapide : domaine, jour, taille, étoile, importante — en bulles
-      const doms = st.settings.domains;
+      const doms = ui.domains();
       const capture = `<form class="tq" id="capture-form">
         <div class="tq-row"><input type="text" name="title" placeholder="Qu’as-tu en tête ?" autocomplete="off" aria-label="Ajouter rapidement une tâche">
           <button type="submit" class="tq-go" aria-label="Ajouter">${ui.icon('plus')}</button></div>

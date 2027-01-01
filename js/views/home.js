@@ -221,7 +221,7 @@
   // ---------- Routines en ronds à toucher ----------
   H.routines = (routines, doneRoutines, weekMode) => {
     const all = routines.concat(doneRoutines);
-    const moves = QG.moves ? QG.moves.home(S.state.settings.currentPerson) : '';
+    const moves = QG.moves && !QG.isMember() ? QG.moves.home(S.state.settings.currentPerson) : '';
     if (!all.length && !moves) return `<section class="w w-rout"><span class="w-k">Routines</span><p class="w-empty">Rien de prévu</p></section>`;
     const kid = (t) => { const ids = S.peopleOf(t); return ids.length > 1 || ids[0] !== S.state.settings.currentPerson ? ids.map(S.personName).join(' + ') : ''; };
     return `<section class="w w-rout"><span class="w-k">Routines</span>

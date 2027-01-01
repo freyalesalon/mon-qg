@@ -281,7 +281,7 @@
       const body = `
         <form class="form-grid" id="event-form">
           <label class="field span-2"><span class="field-label">Titre *</span><input type="text" name="title" value="${U.esc(isNew ? '' : e.title)}" required autocomplete="off"></label>
-          <div class="span-2 pro-zone">
+          <div class="span-2 pro-zone" ${QG.isMember() ? 'hidden' : ''}>
             <label class="check pro-toggle"><input type="checkbox" name="isPro" ${S.isPaidDomain(e.domainId) ? 'checked' : ''}><span><strong>Rendez-vous pro</strong> · ${U.esc((S.domain(S.isPaidDomain(e.domainId) ? e.domainId : S.defaultProDomain()) || { name: 'Freya Salon' }).name)}</span></label>
             <div class="pro-pay" ${S.isPaidDomain(e.domainId) ? '' : 'hidden'}>${QG.pay.html(isNew ? null : S.eventDone(e.id, opts.occurrence || e.date), isNew ? Object.assign({}, e, { title: '' }) : e)}
               <p class="field-hint">Rempli = rendez-vous fait et compté dans les chiffres de Freya. Laisse vide tant qu’il n’a pas eu lieu.</p></div>

@@ -201,7 +201,9 @@
   // Pastilles à choix unique, cliquables d'un doigt ; un 2e clic sur la pastille choisie la décoche.
   ui.chipRadios = (name, opts, value, label) => `<div class="chip-radios" role="radiogroup" aria-label="${U.esc(label || name)}">${opts.map((o) =>
     `<label class="chip-radio" ${o.color ? `style="--dc:${U.esc(o.color)}"` : ''}><input type="radio" name="${name}" value="${U.esc(o.value)}" ${String(o.value) === String(value || '') ? 'checked' : ''}><span>${U.esc(o.label)}</span></label>`).join('')}</div>`;
-  ui.domainChips = (value) => ui.chipRadios('domainId', QG.store.state.settings.domains.map((d) => ({ value: d.id, label: d.name, color: d.color })), value, 'Domaine');
+  // Un membre invité ne voit pas les domaines du travail (sauf si l'élément ouvert en fait déjà partie).
+  ui.domains = (keep) => QG.store.state.settings.domains.filter((d) => !(QG.isMember && QG.isMember()) || d.id === keep || !(d.pro || /^freya/.test(d.id) || d.id === 'bienetre'));
+  ui.domainChips = (value) => ui.chipRadios('domainId', ui.domains(value).map((d) => ({ value: d.id, label: d.name, color: d.color })), value, 'Domaine');
   ui.sizeChips = (value) => ui.chipRadios('size', QG.store.SIZES.map((z) => ({ value: z.value, label: z.label })), value, 'Taille');
   document.addEventListener('pointerdown', (e) => { const i = e.target.closest && e.target.closest('.chip-radio'); if (i) { const r = i.querySelector('input'); r.dataset.was = r.checked ? '1' : ''; } });
   document.addEventListener('click', (e) => {
@@ -246,8 +248,7 @@
   ui.DOMAIN_ICON = { 'freya-salon': 'polish', 'freya-formation': 'school', 'freya-reseaux': 'cam', maison: 'home', famille: 'users', cuisine: 'pot', finances: 'wallet', bienetre: 'leaf', perso: 'star' };
   ui.domainIcon = (id) => ui.DOMAIN_ICON[id] || 'list';
   ui.domainOptions = (withNone = true) => {
-    const S = QG.store;
-    return (withNone ? [{ value: '', label: '— Non classé —' }] : []).concat(S.state.settings.domains.map((d) => ({ value: d.id, label: d.name })));
+    return (withNone ? [{ value: '', label: '— Non classé —' }] : []).concat(ui.domains().map((d) => ({ value: d.id, label: d.name })));
   };
   // Adultes seulement : sélecteur « Je suis » (les enfants n'ont pas de programme du jour).
   ui.adultOptions = () => QG.store.state.settings.people.filter((p) => !p.kid).map((p) => ({ value: p.id, label: p.name }));

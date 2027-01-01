@@ -2403,3 +2403,6 @@ button.cyc-cell { padding: 0; min-width: 0; width: 100%; color: inherit; backgro
 .ev-c { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #C2A8D4; display: grid; place-items: center; } .ev-c .ic { width: 15px; height: 15px; } .ev-i.is-on .ev-c { background: #8A5A97; border-color: #8A5A97; color: #fff; } .ev-i.is-on { color: #7E6A8C; }
 .ev-next { display: block; margin: -.3rem 0 .3rem 2.35rem; font-size: .85rem; color: #8A4F7D; } .ev-card.is-all .ev-list { display: none; }
 [data-theme="sombre"] .ev-next, [data-theme="sombre"] .ev-i.is-on { color: #C2A8D4; }
+
+/* v3.26 — membres invités */
+.pro-zone[hidden] { display: none; }

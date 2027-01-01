@@ -144,7 +144,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `finance` et `settings.horse` ne sont plus partagés (`RETIRED`) : copie privée enregistrée chez la personne `moi`, puis fiche retirée de l'espace commun ; effacés des appareils des autres membres. `js/sheet-feed.js` supprimé.
 - `S.fixPeople` : une fiche par personne, données rattachées (`S.remapIds`). Un envoi d'une ancienne version qui rajoute des doublons est nettoyé sans être renvoyé.
 - Chantiers : `S.goals()` les exclut des objectifs, `S.isWorksTask()` exclut leurs étapes et achats du ménage. Un objectif du domaine Maison créé depuis Objectifs reste un objectif (`chantier: null`).
-- `index.html` : les fichiers portent `?v=3.25.1`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
+- `index.html` : les fichiers portent `?v=3.26`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.
 
 ## v3.23 — Horaires partagés, prénoms, cuisine
 
@@ -168,3 +168,7 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `push(false)` n'envoie une partie qu'après l'avoir reçue du serveur (`ready`) ; `Y.join` suspend tout échange (`joining`) ; lectures initiales avec `source: 'server'`.
 - Réception : si plus rien du commun n'est présent (`Y.wiped`, partie par partie, 3 éléments au moins), on garde le nôtre et on le renvoie. `Y.rescue` reprend les données dans les copies de sécurité, une fois par copie.
 - Test : `tests/firebase/rejoindre-e2e.js`.
+
+## v3.26 — Menu des membres invités
+
+- `QG.isMember()` : compte membre d'un espace famille sans en être la personne principale. `MEMBER` dans `js/app.js` liste ses pages ; les autres adresses ramènent à l'agenda. Changer de personne affichée ne change pas le menu.

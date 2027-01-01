@@ -25,6 +25,12 @@
     { id: 'reglages', label: 'Réglages', icon: 'settings', group: ' ' }
   ];
   const MOBILE = ['aujourdhui', 'taches', 'salon', 'objectifs'];
+  // Menu d'un membre invité : l'agenda, les repas et la maison, sans le travail ni l'espace perso de la personne principale.
+  const MEMBER = ['aujourdhui', 'taches', 'menus', 'recettes', 'envies', 'famille', 'menage', 'chantiers', 'reglages'];
+  const MEMBER_MOBILE = ['aujourdhui', 'taches', 'menus', 'recettes'];
+  QG.isMember = () => !!(QG.sync && QG.sync.isMember());
+  const nav = () => (QG.isMember() ? MEMBER.map((id) => { const n = NAV.find((x) => x.id === id); return Object.assign({}, n, id === 'aujourdhui' ? { label: 'Agenda', icon: 'calendar' } : id === 'envies' ? { group: 'ensemble' } : id === 'menus' || id === 'recettes' ? { group: 'la cuisine' } : {}); }) : NAV);
+  const closed = (n, p) => QG.isMember() && (['freya', 'finances', 'bienetre', 'insta'].includes(n) || (n === 'objectifs' && p.vue !== 'envies'));
   QG.NAV = NAV;
 
   QG.route = { name: 'aujourdhui', params: {} };
@@ -34,6 +40,7 @@
     const params = {};
     (qs || '').split('&').filter(Boolean).forEach((kv) => { const [k, v] = kv.split('='); params[k] = decodeURIComponent(v || ''); });
     const n = name === 'agenda' || name === 'planner' ? 'aujourdhui' : name;   // agenda fusionné dans Aujourd'hui
+    if (closed(n, params)) return { name: 'aujourdhui', params: {} };
     return { name: QG.views[n] ? n : 'aujourdhui', params };
   };
   QG.go = (name, params = {}) => {
@@ -52,7 +59,7 @@
       </a>`;
     document.getElementById('sidebar').innerHTML = `
       <div class="brand"><span class="brand-mark">${ui.icon('sparkle')}</span><span class="brand-name">Mon QG</span></div>
-      <nav aria-label="Navigation principale">${NAV.map((n, i) => (n.group && n.group !== (NAV[i - 1] || {}).group ? `<p class="nav-group">${U.esc(n.group.trim())}</p>` : '') + navItem(n)).join('')}</nav>
+      <nav aria-label="Navigation principale">${nav().map((n, i, l) => (n.group && n.group !== (l[i - 1] || {}).group ? `<p class="nav-group">${U.esc(n.group.trim())}</p>` : '') + navItem(n)).join('')}</nav>
       <div class="sidebar-foot">
         <label class="person-switch">
           <span>Je suis</span>
@@ -60,7 +67,7 @@
         </label>
       </div>`;
     document.getElementById('bottombar').innerHTML = `
-      ${MOBILE.map((id) => { const n = NAV.find((x) => x.id === id); return `<a href="${n.href || '#/' + id}" class="tab" data-nav="${id}">${ui.icon(n.icon)}<span>${U.esc(n.short || n.label)}</span></a>`; }).join('')}
+      ${(QG.isMember() ? MEMBER_MOBILE : MOBILE).map((id) => { const n = nav().find((x) => x.id === id); return `<a href="${n.href || '#/' + id}" class="tab" data-nav="${id}">${ui.icon(n.icon)}<span>${U.esc(n.short || n.label)}</span></a>`; }).join('')}
       <button type="button" class="tab" data-action="open-more" aria-label="Autres espaces">${ui.icon('menu')}<span>Plus</span></button>`;
   };
 
@@ -123,7 +130,7 @@
   QG.actions['open-more'] = () => {
     ui.modal({
       title: 'Tous les espaces',
-      body: `<div class="more-grid">${NAV.map((n) => `<a href="${n.href || '#/' + n.id}" class="more-item" data-more="1">${ui.icon(n.icon)}<span>${U.esc(n.label)}</span></a>`).join('')}</div>
+      body: `<div class="more-grid">${nav().map((n) => `<a href="${n.href || '#/' + n.id}" class="more-item" data-more="1">${ui.icon(n.icon)}<span>${U.esc(n.label)}</span></a>`).join('')}</div>
         <label class="field" style="margin-top:1.25rem"><span class="field-label">Je suis</span>${ui.select('person', ui.adultOptions(), QG.store.state.settings.currentPerson, 'data-change="switch-person"')}</label>`,
       onMount: (m) => m.querySelectorAll('[data-more]').forEach((a) => a.addEventListener('click', () => ui.closeModal()))
     });

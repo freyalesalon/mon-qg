@@ -108,7 +108,7 @@
         ? `<div class="hint-box hint-action">${ui.icon('download')}<span>${backupDays == null ? 'Tu n’as encore jamais exporté de sauvegarde.' : `Dernière sauvegarde exportée il y a ${backupDays} jours.`}</span><button type="button" class="btn btn-soft btn-sm" data-action="export">Exporter</button></div>` : '';
       const demoHint = S.demoCount() ? `<div class="hint-box">${ui.icon('info')}<span>Les éléments marqués <span class="chip chip-demo">Exemple</span> sont fictifs. Tu pourras tous les supprimer d’un clic dans <a href="#/reglages">Réglages</a>.</span></div>` : '';
 
-      const wbCard = QG.wellbeing ? QG.wellbeing.homeCard(who) : '';
+      const wbCard = QG.wellbeing && !QG.isMember() ? QG.wellbeing.homeCard(who) : '';
       const moodCard = QG.wellbeing ? QG.wellbeing.homeMoodCard(who) : '';
       const nbRdv = events.filter((e) => !e.allDay && U.toMin(e.end) > now).length;
       const nbTop = top.filter((x) => x.t.status !== 'terminee').length;
@@ -141,7 +141,7 @@
       const isNow = vue === 'semaine' ? U.startOfWeek(ref) === U.startOfWeek(today) : vue === 'jour' ? ref === today : ref.slice(0, 7) === today.slice(0, 7);
       const ribbon = (v, l) => `<a href="#/aujourdhui${v === 'semaine' ? (vue === 'semaine' ? '' : `?semaine=${ref}`) : `?vue=${v}&date=${ref}&qui=${qui}`}" class="${vue === v ? 'on' : ''}" ${vue === v ? 'aria-current="page"' : ''}>${l}</a>`;
       const F = QG.salonFeed; const fc = F && F.cache(); const fst = F && F.status.state;
-      const feedWarn = !F ? '' : (!F.url() && !fc) ? `<p class="ag-warn">${ui.icon('alert')}Ton agenda en ligne n’est pas encore relié : <a href="#/reglages?bloc=agenda-salon">Réglages › Agenda du salon</a>.</p>`
+      const feedWarn = !F || QG.isMember() ? '' : (!F.url() && !fc) ? `<p class="ag-warn">${ui.icon('alert')}Ton agenda en ligne n’est pas encore relié : <a href="#/reglages?bloc=agenda-salon">Réglages › Agenda du salon</a>.</p>`
         : (fst === 'blocked' || fst === 'error') ? `<p class="ag-warn">${ui.icon('alert')}Ton agenda en ligne n’a pas pu être lu. ${U.esc(F.status.message || '')}</p>` : '';
       const agenda = `<section class="hc-book" aria-label="Agenda">
           <header class="hc-bh">
@@ -164,14 +164,14 @@
       return `<div class="home2 home3 ${H.fresh ? 'is-intro' : ''}">
         ${hints ? `<div class="home-hints">${hints}</div>` : ''}
         <div class="h3-top h4-top">
-          ${H.hero({ today, who, hello, name, d, nbRdv, cash: null, weekMode, quote: QG.affirmCard ? QG.affirmCard(today, { compact: true }) : '' })}
+          ${H.hero({ today, who, hello, name, d, nbRdv, cash: null, weekMode, quote: QG.affirmCard && !QG.isMember() ? QG.affirmCard(today, { compact: true }) : '' })}
           <div class="h4-side">${H.menu(st, today)}${H.routines(routines, doneRoutines, weekMode)}</div>
         </div>
-        ${QG.evening ? QG.evening.home(who) : ''}
+        ${QG.evening && !QG.isMember() ? QG.evening.home(who) : ''}
         ${agenda}
         <div class="hg">
           ${H.reseaux(st, today, who)}
-          ${H.mood(st, today, who)}
+          ${QG.isMember() ? '' : H.mood(st, today, who)}
         </div>
         ${wbCard ? `<div class="home-wb">${wbCard}</div>` : ''}
       </div>`;

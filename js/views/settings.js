@@ -2,7 +2,7 @@
 (function (QG) {
   'use strict';
   const U = QG.U, ui = QG.ui, S = QG.store;
-  QG.VERSION = '3.25.1 (espace famille protégé)';
+  QG.VERSION = '3.26 (menu des membres)';
 
   const section = (id, title, icon, content, intro = '') => `
     <section class="card settings-card" id="${id}">
@@ -71,7 +71,7 @@
         <p class="hint-box">${ui.icon('lock')}<span>Le sélecteur « Je suis » change seulement l’affichage. Dans cette version locale, <strong>il ne protège rien</strong> : toute personne qui utilise ce navigateur voit tout. Les vrais comptes séparés, avec des droits contrôlés par un serveur, sont prévus en phase 4.</span></p>`;
 
       const domains = `
-        <ul class="domain-list">${set.domains.map((d) => {
+        <ul class="domain-list">${ui.domains().map((d) => {
           const used = st.tasks.filter((t) => t.domainId === d.id).length + st.events.filter((e) => e.domainId === d.id).length + st.projects.filter((x) => x.domainId === d.id).length;
           return `<li>
             <input type="color" value="${U.esc(d.color)}" data-change="set-domain-color" data-id="${d.id}" aria-label="Couleur de ${U.esc(d.name)}">
@@ -179,7 +179,7 @@
         <div class="btn-row">${ys.state === 'paused' ? `<button type="button" class="btn btn-primary" data-action="sync-choice">Choisir quelles données garder</button>` : ''}
           <button type="button" class="btn btn-soft" data-action="sync-now">${ui.icon('refresh')}Envoyer maintenant</button>
           <button type="button" class="btn btn-ghost" data-action="sync-out">Me déconnecter de cet appareil</button></div>
-        <p class="field-hint">Restent sur chaque appareil : les photos (bandeau, vision board) et le lien privé de l’agenda du salon.</p>`
+        <p class="field-hint">Restent sur chaque appareil : les photos (bandeau, vision board)${QG.isMember() ? '' : ' et le lien privé de l’agenda du salon'}.</p>`
         : `<form id="sync-form" class="form-grid" autocomplete="on">
           <label class="field"><span class="field-label">Adresse e-mail</span><input type="email" name="email" autocomplete="username" required></label>
           <label class="field"><span class="field-label">Mot de passe</span><input type="password" name="pw" autocomplete="current-password" minlength="6" required></label>
@@ -222,12 +222,12 @@
       return `
         ${ui.pageHead({ eyebrow: 'configuration', title: 'Réglages' })}
         <nav class="settings-nav" aria-label="Sections des réglages">
-          ${[['s-sync', 'Mes appareils'], ['s-famille', 'Espace famille'], ['agenda-salon', 'Agenda du salon'], ['s-backup', 'Sauvegarde'], ['s-demo', 'Données fictives'], ['s-dispo', 'Disponibilités'], ['s-planner', 'Planification'], ['s-domains', 'Domaines'], ['s-people', 'Personnes'], ['s-look', 'Apparence']].map(([id, l]) => `<a href="#/reglages" data-scroll="${id}" class="chip">${l}</a>`).join('')}
+          ${[['s-sync', 'Mes appareils'], ['s-famille', 'Espace famille'], ['agenda-salon', 'Agenda du salon'], ['s-backup', 'Sauvegarde'], ['s-demo', 'Données fictives'], ['s-dispo', 'Disponibilités'], ['s-planner', 'Planification'], ['s-domains', 'Domaines'], ['s-people', 'Personnes'], ['s-look', 'Apparence']].filter(([id]) => id !== 'agenda-salon' || !QG.isMember()).map(([id, l]) => `<a href="#/reglages" data-scroll="${id}" class="chip">${l}</a>`).join('')}
         </nav>
         <div class="settings-grid">
           ${section('s-sync', 'Mes appareils (synchronisation)', 'refresh', syncSec, 'Retrouve les mêmes données sur ton Mac et ton téléphone.')}
           ${famSec ? section('s-famille', 'Espace famille', 'users', famSec) : ''}
-          ${section('agenda-salon', 'Agenda du salon', 'calendar', salonSec, 'Tes rendez-vous de prise en ligne, relus à chaque ouverture de Mon QG et affichés sur l’accueil.')}
+          ${QG.isMember() ? '' : section('agenda-salon', 'Agenda du salon', 'calendar', salonSec, 'Tes rendez-vous de prise en ligne, relus à chaque ouverture de Mon QG et affichés sur l’accueil.')}
           ${section('s-backup', 'Sauvegarde et restauration', 'download', backup)}
           ${section('s-demo', 'Données fictives', 'sparkle', demoSec)}
           ${section('s-dispo', 'Disponibilités', 'clock', availability)}

@@ -87,5 +87,5 @@
         l.forEach((x) => { const w = D.add(S.state, d.cat, (d.title || '').trim() || I.title(x), me()); if (w) { w.link = I.url(x); ids.push(w.id); } });
         done(l, `${U.plural(l.length, 'envie ajoutée', 'envies ajoutées')}`, () => ids.forEach((id) => { const w = D.find(S.state, id); if (w) D.remove(S.state, w); })); return true; } }] });
   };
-  QG.instaButton = () => { const n = ((S.state.insta || {}).items || []).length; return `<a class="btn btn-soft" href="#/insta">${ui.icon('cam')}Mes posts enregistrés${n ? ` (${n})` : ''}</a>`; };
+  QG.instaButton = () => { if (QG.isMember()) return ''; const n = ((S.state.insta || {}).items || []).length; return `<a class="btn btn-soft" href="#/insta">${ui.icon('cam')}Mes posts enregistrés${n ? ` (${n})` : ''}</a>`; };
 })(window.QG);
