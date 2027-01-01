@@ -2368,3 +2368,9 @@ button.cyc-cell { padding: 0; min-width: 0; width: 100%; color: inherit; backgro
 .sync-state.is-ok .sync-dot { background: #50365E; }
 .sync-state.is-saving .sync-dot, .sync-state.is-connecting .sync-dot { background: #E3A04C; }
 .sync-state.is-error .sync-dot, .sync-state.is-offline .sync-dot { background: #E0806B; }
+/* Espace famille (Réglages) */
+.fam-list { list-style: none; padding: 0; margin: .4rem 0 1rem; display: grid; gap: .35rem; }
+.fam-list li { padding: .5rem .75rem; border-radius: 12px; background: #F8F3F8; }
+.fam-code-show { font-family: var(--font-body, Jost), sans-serif; letter-spacing: .08em; background: #F4EBF6; padding: .1rem .5rem; border-radius: 8px; }
+.fam-join { margin-top: 1rem; } .fam-join summary { cursor: pointer; color: var(--accent, #50365E); font-weight: 500; }
+.fam-join .btn-row input { flex: 1; min-width: 0; max-width: 14rem; padding: .55rem .8rem; border-radius: 12px; border: 1px solid #E7D9EB; text-transform: uppercase; }

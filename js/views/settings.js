@@ -2,7 +2,7 @@
 (function (QG) {
   'use strict';
   const U = QG.U, ui = QG.ui, S = QG.store;
-  QG.VERSION = '3.20 (en ligne : code anonymisé, identifiants neutres)';
+  QG.VERSION = '3.21 (espace famille partagé)';
 
   const section = (id, title, icon, content, intro = '') => `
     <section class="card settings-card" id="${id}">
@@ -13,6 +13,14 @@
 
   QG.actions['sync-now'] = () => { QG.sync.pushNow(); ui.toast('Envoi lancé', 'success'); };
   QG.actions['sync-choice'] = () => QG.sync.resumeChoice();
+  QG.actions['fam-create'] = () => ui.confirm({ title: 'Créer l’espace famille ?', message: 'La maison, la famille, la cuisine, le budget familial et l’agenda familial deviennent partageables. Freya, ton bien-être et tes notes restent privés. Une copie de sécurité est faite avant.', confirmLabel: 'Créer',
+    onConfirm: () => { QG.sync.createFoyer().then((id) => { ui.toast('Espace famille créé : ' + id, 'success'); QG.render(); }).catch((err) => ui.toast(QG.sync.message(err), 'error')); } });
+  QG.actions['fam-join'] = (el) => { const c = (el.closest('.fam-join').querySelector('.fam-code') || {}).value || '';
+    ui.confirm({ title: 'Rejoindre cet espace famille ?', message: 'Cet appareil repart d’un Mon QG vide avec l’espace commun. Une copie de sécurité est faite avant.', confirmLabel: 'Rejoindre',
+      onConfirm: () => { QG.sync.join(c).catch((err) => ui.toast(QG.sync.message(err), 'error')); } }); };
+  QG.actions['fam-revoke'] = (el) => QG.sync.revoke(el.dataset.email).catch((err) => ui.toast(QG.sync.message(err), 'error'));
+  QG.actions['fam-remove'] = (el) => ui.confirm({ title: 'Retirer cette personne de l’espace famille ?', message: 'Elle n’aura plus accès à l’espace commun. Ses données personnelles ne sont pas touchées.', confirmLabel: 'Retirer',
+    onConfirm: () => { QG.sync.removeMember(el.dataset.uid).catch((err) => ui.toast(QG.sync.message(err), 'error')); } });
   QG.actions['sync-out'] = () => ui.confirm({ title: 'Se déconnecter de cet appareil ?', message: 'Tes données restent sur cet appareil et sur ton compte. Elles ne se synchroniseront plus ici jusqu’à ta prochaine connexion.', confirmLabel: 'Me déconnecter',
     onConfirm: () => QG.sync.signOut().then(() => QG.render()) });
   QG.actions['sync-reset'] = () => {
@@ -174,19 +182,48 @@
         : `<form id="sync-form" class="form-grid" autocomplete="on">
           <label class="field"><span class="field-label">Adresse e-mail</span><input type="email" name="email" autocomplete="username" required></label>
           <label class="field"><span class="field-label">Mot de passe</span><input type="password" name="pw" autocomplete="current-password" minlength="6" required></label>
+          <label class="field span-2"><span class="field-label">Code d’espace famille <span class="muted">(seulement si on t’a invité·e)</span></span><input type="text" name="code" placeholder="QG-XXXXXX" autocapitalize="characters" autocomplete="off"></label>
           <div class="btn-row span-2"><button type="submit" class="btn btn-primary" data-mode="in">Me connecter</button>
             <button type="submit" class="btn btn-soft" data-mode="up">Créer mon compte</button>
             <button type="button" class="btn-link" data-action="sync-reset">Mot de passe oublié</button></div>
           ${ys.message ? `<p class="hint-box hint-warn span-2">${ui.icon('alert')}<span>${U.esc(ys.message)}</span></p>` : ''}
         </form>
         <p class="field-hint">Une seule fois par appareil. Tes données restent aussi sur l’appareil : Mon QG marche même sans Internet.</p>`;
+      const famPeople = S.state.settings.people || [];
+      let famSec = '';
+      if (Y && Y.available() && ys.user) {
+        if (!Y.inFoyer()) famSec = `
+          <p>Partage avec ta famille la maison et les travaux, la famille, la cuisine (recettes, menus, courses), le budget familial et l’agenda familial. Une tâche ou un rendez-vous qui concerne une autre personne que toi est aussi partagé.</p>
+          <p class="hint-box">${ui.icon('lock')}<span><strong>Restent privés, même pour la famille :</strong> Freya (salon, formation, réseaux, encaissements), bien-être (poids, cycle, humeurs), objectifs perso, envies, vision board et notes du planner. Le serveur refuse l’accès à ton espace personnel à tout autre compte.</span></p>
+          <div class="btn-row"><button type="button" class="btn btn-primary" data-action="fam-create">${ui.icon('plus')}Créer l’espace famille</button></div>
+          <details class="fam-join"><summary>On m’a invité·e : rejoindre un espace famille</summary>
+            <p class="field-hint">Tu repars d’un Mon QG vide avec l’espace commun (une copie de sécurité de cet appareil est faite avant).</p>
+            <div class="btn-row"><input type="text" class="fam-code" placeholder="QG-XXXXXX" autocapitalize="characters"><button type="button" class="btn btn-soft" data-action="fam-join">Rejoindre</button></div></details>`;
+        else {
+          const f = Y.foyer || {}; const owner = Y.isOwner();
+          const members = Object.keys(f.members || {}).map((u) => `<li><strong>${U.esc(Y.personName((f.roles || {})[u]))}</strong> <span class="muted small">${U.esc((f.emails || {})[u] || '')}</span>${owner && u !== f.owner ? ` <button type="button" class="btn-link" data-action="fam-remove" data-uid="${U.esc(u)}">retirer</button>` : ''}</li>`).join('');
+          const invites = (f.invites || []).filter((e) => !Object.values(f.emails || {}).includes(e)).map((e) => `<li>${U.esc(e)} <span class="muted small">invité·e comme ${U.esc(Y.personName((f.inviteRoles || {})[e.replace(/\./g, ',')]))}, pas encore arrivé·e</span>${owner ? ` <button type="button" class="btn-link" data-action="fam-revoke" data-email="${U.esc(e)}">annuler</button>` : ''}</li>`).join('');
+          const taken = Object.values(f.roles || {});
+          const opts = famPeople.filter((p) => !taken.includes(p.id) && !p.kid).map((p) => `<option value="${U.esc(p.id)}">${U.esc(p.name)}</option>`).join('');
+          famSec = `
+          <p>Code de l’espace : <strong class="fam-code-show">${U.esc(Y.code())}</strong>. Tu y es en tant que <strong>${U.esc(Y.personName(Y.myRole()))}</strong>.</p>
+          <ul class="fam-list">${members}${invites}</ul>
+          ${owner ? (opts ? `<form id="fam-invite" class="form-grid">
+            <label class="field"><span class="field-label">Adresse e-mail à inviter</span><input type="email" name="email" required></label>
+            <label class="field"><span class="field-label">C’est</span><select name="role">${opts}</select></label>
+            <div class="btn-row span-2"><button type="submit" class="btn btn-primary">Inviter</button></div></form>
+            <p class="field-hint">Ensuite, sur son téléphone : ouvrir Mon QG › Réglages › Mes appareils › son e-mail, un mot de passe, le code <strong>${U.esc(Y.code())}</strong> › « Créer mon compte ». Il faut les deux : le code seul ne suffit pas.</p>` : '<p class="muted small">Tous les adultes sont dans l’espace. La vue des enfants viendra plus tard.</p>') : ''}
+          <p class="field-hint">Partagé : maison, famille, cuisine, budget familial, agenda familial et tout ce qui concerne une autre personne que toi. Privé : Freya, bien-être, objectifs perso, envies, vision, notes.</p>`;
+        }
+      }
       return `
         ${ui.pageHead({ eyebrow: 'configuration', title: 'Réglages' })}
         <nav class="settings-nav" aria-label="Sections des réglages">
-          ${[['s-sync', 'Mes appareils'], ['agenda-salon', 'Agenda du salon'], ['s-backup', 'Sauvegarde'], ['s-demo', 'Données fictives'], ['s-dispo', 'Disponibilités'], ['s-planner', 'Planification'], ['s-domains', 'Domaines'], ['s-people', 'Personnes'], ['s-look', 'Apparence']].map(([id, l]) => `<a href="#/reglages" data-scroll="${id}" class="chip">${l}</a>`).join('')}
+          ${[['s-sync', 'Mes appareils'], ['s-famille', 'Espace famille'], ['agenda-salon', 'Agenda du salon'], ['s-backup', 'Sauvegarde'], ['s-demo', 'Données fictives'], ['s-dispo', 'Disponibilités'], ['s-planner', 'Planification'], ['s-domains', 'Domaines'], ['s-people', 'Personnes'], ['s-look', 'Apparence']].map(([id, l]) => `<a href="#/reglages" data-scroll="${id}" class="chip">${l}</a>`).join('')}
         </nav>
         <div class="settings-grid">
           ${section('s-sync', 'Mes appareils (synchronisation)', 'refresh', syncSec, 'Retrouve les mêmes données sur ton Mac et ton téléphone.')}
+          ${famSec ? section('s-famille', 'Espace famille', 'users', famSec) : ''}
           ${section('agenda-salon', 'Agenda du salon', 'calendar', salonSec, 'Tes rendez-vous de prise en ligne, relus à chaque ouverture de Mon QG et affichés sur l’accueil.')}
           ${section('s-backup', 'Sauvegarde et restauration', 'download', backup)}
           ${section('s-demo', 'Données fictives', 'sparkle', demoSec)}
@@ -204,11 +241,14 @@
       const yf = root.querySelector('#sync-form');
       if (yf) yf.addEventListener('submit', (ev) => {
         ev.preventDefault(); const mode = (ev.submitter && ev.submitter.dataset.mode) || 'in'; const d = ui.formData(yf);
-        const go = mode === 'up' ? QG.sync.signUp(d.email, d.pw) : QG.sync.signIn(d.email, d.pw);
+        const code = (d.code || '').trim(); const go = mode === 'up' ? QG.sync.signUp(d.email, d.pw, code) : QG.sync.signIn(d.email, d.pw, code);
         yf.querySelectorAll('button').forEach((b) => { b.disabled = true; });
         go.then(() => ui.toast(mode === 'up' ? 'Compte créé : tu es connectée' : 'Connectée', 'success'))
           .catch((err) => { QG.sync.status.message = QG.sync.message(err); QG.render(); });
       });
+      const fi = root.querySelector('#fam-invite');
+      if (fi) fi.addEventListener('submit', (ev) => { ev.preventDefault(); const d = ui.formData(fi);
+        QG.sync.invite(d.email, d.role).then(() => ui.toast('Invitation enregistrée', 'success')).catch((err) => ui.toast(QG.sync.message(err), 'error')); });
       const sf = root.querySelector('#salon-form');
       if (sf) sf.addEventListener('submit', async (e) => {
         e.preventDefault();

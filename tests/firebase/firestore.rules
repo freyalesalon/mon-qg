@@ -1,9 +1,37 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Chaque personne ne peut lire et écrire QUE son propre espace.
+
+    // Espace personnel : chaque compte ne lit et n'écrit QUE le sien.
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Espace famille : seulement les membres. On y entre avec le code ET une adresse invitée.
+    match /foyers/{fid} {
+      function signedIn() { return request.auth != null; }
+      function isMember() { return signedIn() && request.auth.uid in resource.data.members; }
+      function isOwner() { return signedIn() && resource.data.owner == request.auth.uid; }
+      function myEmail() { return request.auth.token.email.lower(); }
+      function invited() { return signedIn() && request.auth.token.email != null && myEmail() in resource.data.invites; }
+      function onlySelf(field) {
+        return request.resource.data[field].diff(resource.data[field]).affectedKeys().hasOnly([request.auth.uid]);
+      }
+
+      allow create: if signedIn()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.members.keys().hasOnly([request.auth.uid]);
+      allow read: if isMember() || invited();
+      allow update: if (isOwner() && request.resource.data.owner == resource.data.owner)
+        || (invited()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'roles', 'emails'])
+            && onlySelf('members') && onlySelf('roles') && onlySelf('emails')
+            && request.resource.data.emails[request.auth.uid] == myEmail());
+
+      match /parts/{part} {
+        allow read, write: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/foyers/$(fid)).data.members;
+      }
     }
   }
 }
