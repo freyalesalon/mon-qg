@@ -7,11 +7,17 @@
 
   R.LABELS = { daily: 'Tous les jours', weekly: 'Toutes les semaines', monthly: 'Tous les mois', yearly: 'Tous les ans' };
 
+  // « Pas pendant les vacances scolaires » : rule.hol = { zone, from }. Rien ne change avant « from » (jour où la case a été cochée).
+  R.inHol = (rule, date) => !!(rule.hol && rule.hol.zone && date >= (rule.hol.from || '') && QG.schoolHol && QG.schoolHol.on(date, rule.hol.zone));
+  // Pose, change ou retire cette règle ; la date de départ d'origine est conservée.
+  R.setHol = (rule, zone, from) => { if (zone) rule.hol = { zone, from: (rule.hol && rule.hol.from) || from }; else delete rule.hol; return rule; };
+
   // La règle s'applique-t-elle à la date « date », sachant que la série démarre le « start » ?
   R.occursOn = (rule, start, date) => {
     if (!rule || !rule.freq) return date === start;
     if (date < start) return false;
     if (rule.until && date > rule.until) return false;
+    if (R.inHol(rule, date)) return false;
     const interval = Math.max(1, parseInt(rule.interval, 10) || 1);
     switch (rule.freq) {
       case 'daily':
@@ -59,6 +65,7 @@
     else if (rule.freq === 'monthly') txt = n > 1 ? `Tous les ${n} mois` : 'Tous les mois';
     else txt = 'Tous les ans';
     if (rule.until) txt += ` jusqu'au ${U.fmtDMY(rule.until)}`;
+    if (rule.hol && rule.hol.zone) txt += ', hors vacances scolaires';
     return txt;
   };
 

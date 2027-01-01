@@ -73,7 +73,7 @@ const APP = 'file:///home/user/mon-qg/index.html';
   // Agenda commun : je vois les siens avec sa couleur, le cadenas retire un rendez-vous de chez lui, mais pas de mes appareils
   await conjoint.evaluate(() => { const S = QG.store; S.state.events.push(S.normEvent({ id: 'foot', title: 'Foot', date: QG.U.today(), start: '12:15', end: '13:00', who: ['conjoint'] })); S.commit(); });
   await moi.waitForFunction(() => QG.store.event('foot'), null, { timeout: 15000 }); await moi.goto(APP + '#/agenda?vue=planner'); await moi.waitForTimeout(900);
-  assert.ok((await moi.locator('.pl-ev', { hasText: 'Foot' }).first().getAttribute('style')).includes('#6E9BC0')); assert.strictEqual(await moi.locator('.pl-ev', { hasText: 'Surprise' }).count(), 1);
+  assert.ok((await moi.locator('.pl-ev', { hasText: 'Foot' }).first().getAttribute('style')).includes('#2F6BFF')); assert.strictEqual(await moi.locator('.pl-ev', { hasText: 'Surprise' }).count(), 1);
   if (process.argv[2]) await moi.screenshot({ path: process.argv[2] + '/commun.png', fullPage: true });
   await moi.evaluate(() => document.querySelector('.pl-who [data-id=conjoint]').click()); await moi.waitForTimeout(200); assert.strictEqual(await moi.locator('.pl-ev', { hasText: 'Kiné' }).count(), 0); await moi.evaluate(() => document.querySelector('.pl-who [data-id=tous]').click());
   await moi.goto(APP + '#/agenda?vue=semaine'); await moi.waitForTimeout(300); assert.strictEqual(await moi.locator('.week-ev.is-conflict', { hasText: 'Foot' }).count(), 0); if (process.argv[2]) await moi.screenshot({ path: process.argv[2] + '/commun-s.png' });
@@ -93,6 +93,15 @@ const APP = 'file:///home/user/mon-qg/index.html';
   await moi.goto(APP + '#/finances?bmois=' + mois); await moi.locator('.drum-list li.is-off').waitFor(); await moi.locator('[data-change=drum-paid]').check();
   await conjoint.waitForFunction((m) => QG.store.state.drums.paid[m], mois, { timeout: 15000 });
   if (process.argv[2]) await moi.locator('.drum-card').screenshot({ path: process.argv[2] + '/batterie.png' });
+  // Vacances scolaires : réglage de la carte par le conjoint, reçu par moi ; case de la fiche, avec zone obligatoire
+  await conjoint.goto(APP + '#/batterie?bmois=2027-02'); await conjoint.locator('[data-change=drum-hol]').selectOption('A'); await moi.waitForFunction(() => ((QG.store.event('batterie').recurrence || {}).hol || {}).zone === 'A', null, { timeout: 15000 });
+  const fev = (p) => p.evaluate(() => QG.drums.month(QG.store.state, '2027-02').list.map((x) => x.date)); assert.ok(!(await fev(moi)).includes('2027-02-15')); assert.deepStrictEqual(await fev(moi), await fev(conjoint));
+  if (process.argv[2]) { await conjoint.waitForTimeout(3500); await conjoint.screenshot({ path: process.argv[2] + '/hol-m.png', fullPage: true }); }
+  await moi.evaluate(() => QG.eventEditor.open(null, { date: '2027-02-08' })); const md = moi.locator('.modal'); const ok = md.getByRole('button', { name: 'Enregistrer', exact: true });
+  assert.ok(!(await md.locator('[name=recHol]').isVisible())); await md.locator('[name=title]').fill('Danse'); await md.locator('[name=recFreq]').selectOption('weekly'); await md.locator('[name=recHol]').check(); await ok.dispatchEvent('click'); assert.ok(await md.isVisible());
+  await md.locator('[name=recZone]').selectOption('A'); if (process.argv[2]) await md.locator('.rec-hol').locator('..').screenshot({ path: process.argv[2] + '/hol-f.png' }); await ok.dispatchEvent('click');
+  assert.deepStrictEqual(await moi.evaluate(() => ['08', '15', '22'].map((d) => QG.recur.eventsOn(QG.store.state, '2027-02-' + d).some((e) => e.title === 'Danse'))), [true, false, false]);
+  console.log('   vacances scolaires : batterie et activité en pause');
   // Séance notée par le conjoint pour lui seul (agenda) ou ajoutée sur sa page : moi les voit toutes les deux
   await conjoint.evaluate(() => { const S = QG.store; S.state.events.push(S.normEvent({ id: 'dec7', title: 'Batterie', date: '2026-12-07', start: '17:30', end: '18:30', who: ['conjoint'] })); S.commit(); });
   await conjoint.goto(APP + '#/batterie?bmois=2026-12'); await conjoint.locator('[data-action=drum-add]').click(); await conjoint.locator('.modal [name=d]').fill('2026-12-14'); await conjoint.locator('.modal').getByRole('button', { name: 'Ajouter', exact: true }).dispatchEvent('click');   // le bandeau du simulateur couvre le bas de l'écran

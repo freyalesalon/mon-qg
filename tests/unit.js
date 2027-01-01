@@ -1129,5 +1129,21 @@ test('agenda commun : tout est partagé sauf travail, cliente, cadenas et exempl
   assert.ok(!QG.sync.isShared(S.state, 'tasks', S.normTask({ title: 'À moi' }), 'moi'));
   const e = (who) => S.normEvent({ start: '10:00', end: '11:00', who }); assert.strictEqual(QG.recur.conflicts([e(['moi']), e(['conjoint'])]).length, 0); assert.strictEqual(QG.recur.conflicts([e(['moi']), e(['conjoint', 'moi'])]).length, 1);
 });
+test('hors vacances scolaires : rien avant la case cochée, pause pendant, reprise après ; batterie', () => {
+  const { QG } = load(NOW); const S = QG.store, R = QG.recur, B = QG.drums; S.state = S.migrate({}); const r = { freq: 'weekly', interval: 1, weekdays: [1], until: null };
+  const on = (rule, d) => R.occursOn(rule, '2026-10-05', d); R.setHol(r, 'A', '2026-12-16');
+  assert.ok(on(r, '2026-10-19')); assert.ok(!on(r, '2026-12-21')); assert.ok(!on(r, '2026-12-28')); assert.ok(on(r, '2027-01-04')); assert.ok(!on(r, '2027-02-15')); assert.ok(on(r, '2027-03-01'));
+  R.setHol(r, 'C', '2027-05-01'); assert.strictEqual(r.hol.from, '2026-12-16'); assert.ok(/hors vacances/.test(R.describe(r))); R.setHol(r, ''); assert.ok(on(r, '2026-12-21'));
+  B.create(S.state); B.setHol(S.state, 'A'); assert.strictEqual(B.month(S.state, '2026-12').list.length, 0); assert.ok(B.addOne(S.state, '2026-12-21')); assert.strictEqual(B.month(S.state, '2026-12').planned, 1); B.setHol(S.state, ''); assert.strictEqual(B.month(S.state, '2026-12').planned, 2);
+});
+test('fusion à trois : ajouts des deux côtés, suppressions respectées, modification gardée, cuisine', () => {
+  const { QG } = load(NOW); const src = fs.readFileSync(path.join(__dirname, '../js/sync.js'), 'utf8'); new Function('window', 'localStorage', 'document', 'navigator', src)({ QG, addEventListener() {} }, { getItem: () => null, setItem() {}, removeItem() {} }, {}, {}); const Y = QG.sync;
+  const x = (id, t) => ({ id, t: t || id }); const b = Y.baseOf('events', [x('a'), x('b'), x('c'), x('d'), x('e')]);
+  const r = Y.merge3('events', [x('a', 'ici'), x('c'), x('d'), x('e', 'ici'), x('new1')], [x('a'), x('b'), x('c', 'là'), x('e', 'là'), x('new2')], b, false).value;
+  assert.strictEqual(r.map((y) => y.id + ':' + y.t).sort().join(), 'a:ici,c:là,e:là,new1:new1,new2:new2');   // b supprimé ici, d supprimé là-bas
+  assert.strictEqual(Y.merge3('events', [x('e', 'ici')], [x('e', 'là')], b, true).value[0].t, 'ici'); assert.strictEqual(Y.merge3('events', [x('a')], [x('z')], {}, false).value.length, 2);
+  const k0 = { recipes: [x('r')], menus: { j: { midi: 1 } }, shopping: {}, prefs: { p: 1 } }; const k = Y.merge3('kitchen', { recipes: [x('r'), x('s')], menus: { j: { midi: 1, diner: 2 } }, shopping: {}, prefs: { p: 1 } }, { recipes: [x('r'), x('t')], menus: { j: { midi: 3 } }, shopping: {}, prefs: { p: 2 } }, Y.baseOf('kitchen', k0), false).value;
+  assert.strictEqual(k.recipes.map((y) => y.id).sort().join(), 'r,s,t'); assert.strictEqual(JSON.stringify([k.menus.j.midi, k.menus.j.diner, k.prefs.p]), '[3,2,2]');
+});
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);

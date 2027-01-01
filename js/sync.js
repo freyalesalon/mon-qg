@@ -16,7 +16,7 @@
   const Y = {};
   const EXCLUDE = new Set(['meta', 'schemaVersion']);
   const MAX_PART = 900000;   // une fiche Firestore fait au plus 1 Mo
-  const K = { device: 'monqg:device', hashes: 'monqg:sync:hashes:', linked: 'monqg:sync:linked:', foyer: 'monqg:sync:foyer:', rescued: 'monqg:sync:rescued:', role: 'monqg:sync:role:' };
+  const K = { device: 'monqg:device', hashes: 'monqg:sync:hashes:', linked: 'monqg:sync:linked:', foyer: 'monqg:sync:foyer:', rescued: 'monqg:sync:rescued:', base: 'monqg:sync:base:', role: 'monqg:sync:role:' };
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* plein */ } }, del: (k) => { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
 
   // ---------- Ce qui est partagé ----------
@@ -100,8 +100,44 @@
     h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
 
+  // ---------- Fusion élément par élément (v3.29) : deux personnes peuvent modifier en même temps, même hors connexion ----------
+  // « base » = empreintes de chaque élément dans la dernière version en ligne connue ; elle dit qui a ajouté, modifié ou supprimé.
+  const THREEWAY = SPLIT.concat('kitchen');
+  const stable = (v) => (Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => k + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v));
+  const itemHash = (x) => hash(stable(x && typeof x === 'object' && !Array.isArray(x) ? Object.assign({}, x, { shared: undefined }) : x));
+  // Une partie ↔ une table { clé: élément }.
+  const entries = (k, v) => {
+    const m = new Map();
+    if (k !== 'kitchen') { (Array.isArray(v) ? v : []).forEach((x) => { if (x && x.id) m.set(x.id, x); }); return m; }
+    Object.keys(v || {}).forEach((f) => {
+      if (f === 'recipes') (v.recipes || []).forEach((r) => m.set('r|' + r.id, r));
+      else if (f === 'menus') Object.keys(v.menus || {}).forEach((d) => Object.keys(v.menus[d] || {}).forEach((s) => m.set('m|' + d + '|' + s, v.menus[d][s])));
+      else if (f === 'shopping') Object.keys(v.shopping || {}).forEach((w) => m.set('s|' + w, v.shopping[w]));
+      else m.set('o|' + f, v[f]);
+    });
+    return m;
+  };
+  const rebuild = (k, m) => {
+    if (k !== 'kitchen') return Array.from(m.values());
+    const o = { recipes: [], menus: {}, shopping: {} };
+    m.forEach((v, key) => { const [t, a, b] = key.split('|'); if (t === 'r') o.recipes.push(v); else if (t === 'm') (o.menus[a] || (o.menus[a] = {}))[b] = v; else if (t === 's') o.shopping[a] = v; else o[a] = v; });
+    return o;
+  };
+  Y.baseOf = (k, v) => { const r = {}; entries(k, v).forEach((x, id) => { r[id] = itemHash(x); }); return r; };
+  // Renvoie { value, took } ; took = clés prises dans la version en ligne. mineWins : en cas de double modification, garder celle d'ici.
+  Y.merge3 = (k, mine, theirs, base, mineWins) => {
+    const L = entries(k, mine), T = entries(k, theirs), out = new Map(), took = [];
+    const same = (x, id) => String(base[id] || '').split(' ').includes(itemHash(x));
+    T.forEach((t, id) => {
+      if (L.has(id)) { const l = L.get(id); const useT = itemHash(l) === itemHash(t) || same(l, id) || (!same(t, id) && !mineWins); out.set(id, useT ? t : l); if (useT) took.push(id); }
+      else if (base[id] === undefined || !same(t, id)) { out.set(id, t); took.push(id); }   // ajouté là-bas, ou supprimé ici mais modifié là-bas
+    });
+    L.forEach((l, id) => { if (!T.has(id) && (base[id] === undefined || !same(l, id))) out.set(id, l); });   // ajouté ici, ou supprimé là-bas mais modifié ici
+    return { value: rebuild(k, out), took };
+  };
+
   const device = () => { let d = ls.get(K.device); if (!d) { d = 'd' + Math.random().toString(36).slice(2, 10); ls.set(K.device, d); } return d; };
-  let auth = null, db = null, unsubs = [], timer = null, applying = false, lastSynced = {}, snapTaken = false;
+  let auth = null, db = null, unsubs = [], timer = null, applying = false, lastSynced = {}, snapTaken = false, base = {}, sending = {};
   let ready = {}, joining = false;   // on n'envoie une partie qu'après avoir reçu la version en ligne au moins une fois
   Y.status = { state: 'off', user: null, lastAt: null, message: '' };
   Y.foyer = null;             // { id, owner, members, roles, emails, invites, inviteRoles }
@@ -116,8 +152,8 @@
   const me = () => (uid() && ls.get(K.role + uid())) || 'moi';
   const col = (kind) => kind === 'f' ? db.collection('foyers').doc(fid()).collection('parts') : db.collection('users').doc(uid()).collection('parts');
   const metaRef = (u) => db.collection('users').doc(u || uid()).collection('meta').doc('foyer');
-  const loadHashes = (u) => { try { lastSynced = JSON.parse(ls.get(K.hashes + u) || '{}'); } catch (e) { lastSynced = {}; } };
-  const saveHashes = () => { if (uid()) ls.set(K.hashes + uid(), JSON.stringify(lastSynced)); };
+  const loadHashes = (u) => { try { lastSynced = JSON.parse(ls.get(K.hashes + u) || '{}'); } catch (e) { lastSynced = {}; } try { base = JSON.parse(ls.get(K.base + u) || '{}'); } catch (e) { base = {}; } };
+  const saveHashes = () => { if (uid()) { ls.set(K.hashes + uid(), JSON.stringify(lastSynced)); ls.set(K.base + uid(), JSON.stringify(base)); } };
   const parts = () => Y.partition(S.state, !!fid(), me());
 
   const MSG = {
@@ -237,6 +273,7 @@
       const gone = Y.wiped(before, inc);
       if (gone) { keep = JSON.parse(JSON.stringify(gone)); S.pushSnapshot('Avant un espace commun reçu vide'); snapTaken = true; }
     }
+    const taken = {};
     docs.forEach((d) => {
       const k = d.id; const data = d.data() || {};
       if (EXCLUDE.has(k) || typeof data.json !== 'string') return;
@@ -245,10 +282,12 @@
       if (inFoyer && !(k in mine[kind])) return;   // ex. ancienne fiche « cuisine » personnelle, remplacée par celle du foyer
       const key = kind + '/' + k, h = hash(data.json);
       if (!force && h === lastSynced[key]) return;
+      if (!force && sending[key] && sending[key].h === h) { lastSynced[key] = h; if (sending[key].base) base[key] = sending[key].base; return; }   // notre propre envoi qui revient
       const localJson = JSON.stringify(mine[kind][k] === undefined ? null : mine[kind][k]);
-      if (hash(localJson) === h) { lastSynced[key] = h; return; }
+      const three = THREEWAY.includes(k);
+      if (hash(localJson) === h) { lastSynced[key] = h; if (three) base[key] = Y.baseOf(k, mine[kind][k]); return; }
       const merged = !!MERGED[k];
-      const dirty = !merged && lastSynced[key] !== undefined && hash(localJson) !== lastSynced[key];
+      const dirty = !merged && !three && lastSynced[key] !== undefined && hash(localJson) !== lastSynced[key];
       if (!force && dirty && (data.at || 0) < Y.lastLocalChange) return;   // modifié ici plus récemment : c'est la version d'ici qui part
       if (!force && !snapTaken) { S.pushSnapshot('Avant une mise à jour venue d’un autre appareil'); snapTaken = true; }
       try {
@@ -268,6 +307,14 @@
           lastSynced[key] = same && !resend ? hash(localJson) : h; if (!same) changed = true;
           return;
         }
+        if (three) {
+          // Sans base connue (première fois) : si rien n'a changé ici, la version d'ici est la base ; sinon on garde tout des deux côtés.
+          const b = base[key] || (hash(localJson) === lastSynced[key] ? Y.baseOf(k, mine[kind][k]) : {});
+          const r = force ? { value: incoming, took: Object.keys(Y.baseOf(k, incoming)) } : Y.merge3(k, mine[kind][k], incoming, b, (data.at || 0) < Y.lastLocalChange);
+          base[key] = Y.baseOf(k, incoming); taken[key] = { k, ids: r.took };
+          S.state[k] = inFoyer ? Y.combine(k, r.value, mine[kind === 'u' ? 'f' : 'u'][k]) : r.value;
+          lastSynced[key] = h; changed = true; return;
+        }
         S.state[k] = inFoyer ? Y.combine(k, incoming, mine[kind === 'u' ? 'f' : 'u'][k]) : incoming;
         lastSynced[key] = h; changed = true;
       } catch (e) { /* fiche illisible : ignorée */ }
@@ -275,6 +322,9 @@
     if (keep) { Y.putBack(S.state, keep); changed = true; }   // renvoyé aux autres juste après
     if (changed) {
       S.state = S.migrate(S.state);
+      // Un élément reçu puis complété par la mise en forme locale ne compte pas comme modifié ici.
+      const now = parts();
+      Object.keys(taken).forEach((key) => { const t = taken[key], m = Y.baseOf(t.k, now[kind][t.k]); t.ids.forEach((id) => { if (m[id] && m[id] !== base[key][id]) base[key][id] += ' ' + m[id]; }); });
       applying = true; S.save(); S.listeners.forEach((fn) => fn()); applying = false;
     }
     saveHashes();
@@ -320,10 +370,11 @@
   // ---- Envoi ----
   const schedule = () => { clearTimeout(timer); timer = setTimeout(() => push(false).catch(() => {}), 1200); };
   const markShared = () => { if (!fid()) return; const st = S.state; SPLIT.forEach((k) => (st[k] || []).forEach((x) => { if (x.shared !== true && Y.isShared(st, k, x, me())) x.shared = true; })); };
+  let busy = null, again = false;   // un seul envoi à la fois
   const push = (all) => {
     if (!uid() || !db || (joining && !all)) return Promise.resolve();
     markShared();
-    const batch = db.batch(); const pending = {}; let n = 0; const tooBig = [];
+    const writes = [], pending = {}; let n = 0; const tooBig = [];
     const p = parts();
     ['u', 'f'].forEach((kind) => {
       if (kind === 'f' && (!fid() || joining)) return;
@@ -332,15 +383,33 @@
         const json = JSON.stringify(p[kind][k] === undefined ? null : p[kind][k]); const h = hash(json), key = kind + '/' + k;
         if (!all && h === lastSynced[key]) return;
         if (json.length > MAX_PART) { tooBig.push(k); return; }
-        batch.set(col(kind).doc(k), { json, at: Date.now(), by: device() }); pending[key] = h; n++;
+        writes.push({ kind, k, key, h, ref: col(kind).doc(k), data: { json, at: Date.now(), by: device() }, base: THREEWAY.includes(k) ? Y.baseOf(k, p[kind][k]) : null }); pending[key] = h; n++;
       });
     });
     // En foyer, les anciennes fiches personnelles des parties entièrement partagées sont retirées.
-    if (all && fid()) SHARED_WHOLE.forEach((k) => { batch.delete(col('u').doc(k)); n++; });
+    const drop = all && fid() ? SHARED_WHOLE.map((k) => col('u').doc(k)) : []; n += drop.length;
     if (tooBig.length) set({ message: `Partie trop grosse pour être synchronisée : ${tooBig.join(', ')}. Elle reste sur cet appareil.` });
     if (!n) return Promise.resolve();
     set({ state: navigator.onLine === false ? 'offline' : 'saving' });
-    return batch.commit().then(() => { Object.assign(lastSynced, pending); saveHashes(); set({ state: 'ok', lastAt: new Date().toISOString() }); })
+    const done = (l) => { l.forEach((w) => { lastSynced[w.key] = w.h; if (w.base) base[w.key] = w.base; }); saveHashes(); };
+    if (all) {
+      const batch = db.batch(); writes.forEach((w) => batch.set(w.ref, w.data)); drop.forEach((r) => batch.delete(r));
+      return batch.commit().then(() => { done(writes); set({ state: 'ok', lastAt: new Date().toISOString() }); }).catch((err) => { set({ state: 'error', message: Y.message(err) }); throw err; });
+    }
+    if (navigator.onLine === false) return Promise.resolve();   // partira au retour de la connexion
+    if (busy) { again = true; return busy; }
+    // Avant d'écrire, on vérifie que personne n'a modifié la même partie entre-temps ; sinon on fusionne d'abord, puis on renvoie.
+    const safe = (w) => THREEWAY.includes(w.k) || !!MERGED[w.k]; const who = uid(), space = fid(); let late = [];
+    writes.forEach((w) => { sending[w.key] = { h: w.h, base: w.base }; });
+    busy = db.runTransaction((tx) => Promise.all(writes.map((w) => (safe(w) ? tx.get(w.ref) : Promise.resolve(null)))).then((got) => {
+      late = []; writes.forEach((w, i) => { const g = got[i]; if (g && g.exists && typeof g.data().json === 'string' && ![lastSynced[w.key], w.h].includes(hash(g.data().json))) late.push({ w, doc: g }); else tx.set(w.ref, w.data); });
+    })).then(() => {
+      if (uid() !== who || fid() !== space) return;   // compte ou espace changé pendant l'envoi
+      done(writes.filter((w) => !late.some((x) => x.w === w))); late.forEach((x) => { delete sending[x.w.key]; });
+      ['u', 'f'].forEach((kind) => { const l = late.filter((x) => x.w.kind === kind).map((x) => x.doc); if (l.length) { applyDocs(kind, l, false); again = true; } });
+      set({ state: 'ok', lastAt: new Date().toISOString() });
+    }).finally(() => { busy = null; sending = {}; if (again) { again = false; schedule(); } });
+    return busy
       .catch((err) => { set({ state: 'error', message: Y.message(err) }); throw err; });
   };
   Y.pushNow = () => push(false).catch(() => {});

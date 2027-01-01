@@ -300,7 +300,7 @@
           ${canLock ? `<label class="check span-2 ev-lock"><input type="checkbox" name="lock" ${e.lock ? 'checked' : ''}><span>${ui.icon('lock', 'ic-inline')}<strong>Visible par moi seul·e</strong><small>Sinon, toute la famille voit ce rendez-vous dans son agenda.</small></span></label>` : ''}
           ${ui.field('Domaine', ui.select('domainId', ui.domainOptions(), e.domainId))}
           <fieldset class="field span-2 subfield"><legend class="field-label">Couleur</legend>
-            <div class="ev-swatches"><label class="ev-sw" title="Couleur des personnes concernées"><input type="radio" name="color" value="" ${e.color ? '' : 'checked'}><span class="ev-sw-auto">Auto</span></label>${ui.EV_COLORS.map(([c, n]) => `<label class="ev-sw" title="${n}"><input type="radio" name="color" value="${c}" ${e.color === c ? 'checked' : ''}><span style="background:${c}" aria-label="${n}"></span></label>`).join('')}</div></fieldset>
+            <div class="ev-swatches"><label class="ev-sw" title="Couleur des personnes concernées"><input type="radio" name="color" value="" ${e.color ? '' : 'checked'}><span class="ev-sw-auto">Auto</span></label>${ui.EV_COLORS.map(([c, n]) => `<label class="ev-sw" title="${n}"><input type="radio" name="color" value="${c}" ${ui.vivid(e.color) === c ? 'checked' : ''}><span style="background:${c}" aria-label="${n}"></span></label>`).join('')}</div></fieldset>
           ${ui.field('Lieu', `<input type="text" name="location" value="${U.esc(e.location)}">`)}
           <label class="field span-2"><span class="field-label">Notes</span><textarea name="notes" rows="2">${U.esc(e.notes)}</textarea></label>
           <fieldset class="field span-2 subfield"><legend class="field-label">Répétition</legend>
@@ -310,12 +310,15 @@
               <label class="inline-field">jusqu’au <input type="date" name="recUntil" value="${rec.until || ''}" aria-label="Date de fin de répétition"></label>
             </div>
             <div class="weekday-picks" id="rec-days">${U.WEEK_ORDER.map((d) => `<label class="day-pick"><input type="checkbox" name="recDays" data-multi="1" value="${d}" ${(rec.weekdays || []).includes(d) ? 'checked' : ''}><span>${U.WEEKDAYS[d].slice(0, 3)}</span></label>`).join('')}</div>
+            <div class="rec-hol"><label class="check"><input type="checkbox" name="recHol" ${rec.hol ? 'checked' : ''}><span>Pas pendant les vacances scolaires</span></label>
+              <div class="rec-zone">${ui.select('recZone', [{ value: '', label: 'Choisis ta zone…' }].concat(QG.schoolHol.ZONES.slice(1)), (rec.hol && rec.hol.zone) || QG.schoolHol.zone(), 'aria-label="Zone de vacances scolaires"')}<span class="field-hint">Les séances reprennent toutes seules à la rentrée. Celles déjà passées ne changent pas.</span></div></div>
           </fieldset>
           ${e.demo ? `<p class="span-2 hint-box">${ui.icon('info')}Rendez-vous fictif.</p>` : ''}
         </form>`;
 
       const persist = (d, force, pay) => {
         const rule = d.recFreq ? { freq: d.recFreq, interval: Math.max(1, +d.recInterval || 1), weekdays: d.recFreq === 'weekly' ? ((d.recDays || []).map(Number).length ? d.recDays.map(Number) : [U.weekday(d.date)]) : [], until: d.recUntil || null } : null;
+        if (rule && d.recHol) { if (rec.hol) rule.hol = Object.assign({}, rec.hol); R.setHol(rule, d.recZone, U.today()); if (!S.state.settings.schoolZone) { S.state.settings.schoolZone = d.recZone; S.state.settings.schoolZoneAsked = true; } }
         const patch = { title: d.title.trim(), date: d.date, allDay: !!d.allDay, start: d.allDay ? null : d.start, end: d.allDay ? null : d.end,
           who: d.who || [], domainId: d.domainId || null, color: d.color || null, location: d.location, notes: d.notes, recurrence: rule, demo: false };
         if (canLock) { patch.lock = !!d.lock; if (patch.lock) patch.shared = false; }
@@ -351,6 +354,7 @@
         if (!d.title.trim()) { ui.toast('Le titre est obligatoire.', 'error'); return false; }
         if (!U.isISODate(d.date)) { ui.toast('Date invalide.', 'error'); return false; }
         if (!d.allDay && (!U.isHHMM(d.start) || !U.isHHMM(d.end) || U.toMin(d.end) <= U.toMin(d.start))) { ui.toast('L’heure de fin doit être après l’heure de début.', 'error'); return false; }
+        if (d.recFreq && d.recHol && !d.recZone) { ui.toast('Choisis ta zone de vacances scolaires.', 'error'); return false; }
         if (!(d.who || []).length) { ui.toast('Coche au moins une personne.', 'error'); return false; }
         const pay = QG.pay.read(m.querySelector('.pro-pay') || m);
         if (pay.error) { ui.toast(pay.error, 'error'); return false; }
@@ -377,9 +381,9 @@
               return `<p class="hint-box ${inside ? 'hint-warn' : ''}">${ui.icon(inside ? 'alert' : 'briefcase')}<span>${U.esc(x.name)} ${U.esc(x.text)} ce jour-là.</span></p>`; }).join('');
           };
           ['date', 'start', 'end', 'allDay'].forEach((n) => m.querySelector(`[name=${n}]`).addEventListener('change', whHint)); whHint();
-          const freq = m.querySelector('[name=recFreq]');
-          const syncRec = () => { m.querySelector('#rec-days').hidden = freq.value !== 'weekly'; m.querySelectorAll('.rec-row .inline-field').forEach((l) => { l.hidden = !freq.value; }); };
-          freq.addEventListener('change', syncRec); syncRec();
+          const freq = m.querySelector('[name=recFreq]'), hol = m.querySelector('[name=recHol]');
+          const syncRec = () => { m.querySelector('#rec-days').hidden = freq.value !== 'weekly'; m.querySelectorAll('.rec-row .inline-field').forEach((l) => { l.hidden = !freq.value; }); m.querySelector('.rec-hol').hidden = !freq.value; m.querySelector('.rec-zone').hidden = !hol.checked; };
+          freq.addEventListener('change', syncRec); hol.addEventListener('change', syncRec); syncRec();
           // Case « Pro » : range le rendez-vous dans le salon et affiche l'encaissement, sans passer par la liste des domaines.
           const pro = m.querySelector('[name=isPro]'), dom = m.querySelector('[name=domainId]'), payZone = m.querySelector('.pro-pay');
           QG.pay.wire(m);

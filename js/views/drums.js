@@ -13,7 +13,9 @@
           ${x.series ? `<button type="button" class="btn ${x.off ? 'btn-soft' : 'btn-ghost'} btn-sm" data-action="drum-off" data-id="${U.esc(x.id)}" data-date="${x.date}">${x.off ? 'Remettre' : 'Pas de séance'}</button>` : `<button type="button" class="btn btn-ghost btn-sm" data-action="${x.task ? 'task-edit' : 'event-edit'}" data-id="${U.esc(x.id)}" data-date="${x.date}">Modifier</button>`}</li>`).join('')}</ul>`
         : B.events(S.state).length ? '<p class="muted">Aucune séance ce mois-ci.</p>' : `<button type="button" class="btn btn-soft" data-action="drum-create">${ui.icon('plus')}Mettre la batterie dans l’agenda, le lundi à 17 h 30</button>`}
       <button type="button" class="btn btn-soft btn-sm drum-add" data-action="drum-add" data-month="${month}">${ui.icon('plus')}Ajouter une séance</button>
-      <label class="drum-price">Prix d’une séance <input type="number" min="0" step="0.5" value="${r.price}" data-change="drum-price" aria-label="Prix d’une séance de batterie"> €</label></section>`;
+      <label class="drum-price">Prix d’une séance <input type="number" min="0" step="0.5" value="${r.price}" data-change="drum-price" aria-label="Prix d’une séance de batterie"> €</label>
+      ${(() => { const e = B.series(S.state)[0]; if (!e) return ''; const z = (e.recurrence.hol || {}).zone || '';
+        return `<label class="drum-hol">Pendant les vacances scolaires ${ui.select('z', [{ value: '', label: 'Il y a batterie' }].concat(['A', 'B', 'C'].map((x) => ({ value: x, label: `Pas de batterie (zone ${x})` }))), z, 'data-change="drum-hol" aria-label="Batterie pendant les vacances scolaires"')}</label>`; })()}</section>`;
   };
   QG.drumCard = (p) => card(p, (m) => `#/finances?${p.mois ? `mois=${p.mois}&` : ''}bmois=${m}`);
   QG.views.batterie = { render: (p) => `${ui.pageHead({ eyebrow: 'le lundi', title: 'Batterie' })}${card(p, (m) => `#/batterie?bmois=${m}`)}` };
@@ -26,5 +28,6 @@
   };
   QG.actions['drum-create'] = () => { B.create(S.state); S.commit(); };
   QG.actions['drum-paid'] = (el) => { const paid = Object.assign({}, B.get(S.state).paid); if (el.checked) paid[el.dataset.month] = true; else delete paid[el.dataset.month]; B.set(S.state, { paid }); S.commit(); };
+  QG.actions['drum-hol'] = (el) => { B.setHol(S.state, el.value); S.commit(); ui.toast(el.value ? 'Plus de batterie pendant les vacances scolaires' : 'Batterie maintenue pendant les vacances', 'success'); };
   QG.actions['drum-price'] = (el) => { const v = parseFloat(el.value); if (!(v >= 0)) { QG.render(); return; } B.set(S.state, { price: v }); S.commit(); };
 })(window.QG);

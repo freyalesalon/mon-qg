@@ -36,6 +36,9 @@
     st.events.push(QG.store.normEvent({ id: 'batterie', title: 'Batterie', date: d, start: '17:30', end: '18:30', who: [B.WHO], domainId: 'famille', recurrence: { freq: 'weekly', interval: 1, weekdays: [1], until: null } }));
     B.set(st, { made: true });
   };
+  B.series = (st) => B.events(st).filter((e) => e.recurrence && e.recurrence.freq);
+  // Pas de séance pendant les vacances de cette zone ('' = séances maintenues).
+  B.setHol = (st, zone) => { B.series(st).forEach((e) => { e.recurrence = R.setHol(Object.assign({}, e.recurrence), zone, U.today()); }); B.set(st, { hol: true }); };
   // Ajoute une séance à une date donnée (ou la remet si elle avait été retirée). Faux si elle y est déjà.
   B.addOne = (st, d, start) => {
     const x = B.month(st, d.slice(0, 7)).list.find((y) => y.date === d); if (x && !x.off) return false;
@@ -45,8 +48,11 @@
   };
   // Mise en place une seule fois, depuis le compte de la personne principale et après réception de l'espace commun.
   B.ensure = () => {
-    const S = QG.store, Y = QG.sync; if (!Y || !Y.inFoyer() || Y.myRole() !== 'moi' || S.readOnly || B.get(S.state).made) return;
+    const S = QG.store, Y = QG.sync; if (!Y || !Y.inFoyer() || Y.myRole() !== 'moi' || S.readOnly) return;
+    const z = S.state.settings.schoolZone;   // zone déjà choisie : appliquée une fois, ensuite c'est le réglage de la carte qui compte
+    if (B.get(S.state).made) { if (!B.get(S.state).hol && z && B.series(S.state).length) { if (B.series(S.state).some((e) => e.recurrence.hol)) B.set(S.state, { hol: true }); else B.setHol(S.state, z); S.commit(); } return; }
     if (B.events(S.state).some((e) => e.recurrence && e.recurrence.freq)) B.set(S.state, { made: true }); else B.create(S.state);
+    if (z && !B.series(S.state).some((e) => e.recurrence.hol)) B.setHol(S.state, z);
     S.commit();
   };
   QG.drums = B;
