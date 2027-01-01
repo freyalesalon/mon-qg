@@ -3,3 +3,5 @@ Prérequis : Java 21+, npm i firebase-tools@14 (dans un dossier de travail).
 Lancer depuis ce dossier :  npx firebase emulators:exec --only auth,firestore --project demo-monqg "node sync-e2e.js"
 Vérifie : envoi à la création du compte, réception sur un 2e appareil, modifications en direct dans les deux sens,
 copie de sécurité avant mise à jour, choix des données sur un appareil qui a déjà les siennes, accès refusé à un autre compte.
+
+envies-e2e.js : envies communes et privées, finances privées, doublons de personnes venus d'une ancienne version.

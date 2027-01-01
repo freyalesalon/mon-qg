@@ -12,7 +12,7 @@ function load(fakeNow) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const f of ['util', 'recurrence', 'store', 'demo', 'planner', 'cycle', 'business', 'editorial', 'review', 'salon-feed', 'horse', 'works', 'kitchen', 'affirmations', 'organize', 'reframe', 'school-holidays']) {
+  for (const f of ['util', 'recurrence', 'store', 'demo', 'planner', 'cycle', 'business', 'editorial', 'review', 'salon-feed', 'horse', 'works', 'kitchen', 'affirmations', 'organize', 'reframe', 'school-holidays', 'wishes-data']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), ctx, { filename: f + '.js' });
   }
   ctx.QG.U._fakeNow = fakeNow;
@@ -1011,6 +1011,54 @@ test('anonymisation : anciens identifiants de personnes convertis par rôle, pr�
   assert.strictEqual(out.tasks[0].ownerId, 'conjoint'); assert.strictEqual(out.tasks[0].withIds.join(), 'enfant1,enfant2');
   assert.strictEqual(out.wellbeing.weights.moi['2026-12-01'].kg, 60);
   assert.strictEqual(S.migrate(out).settings.people.length, out.settings.people.length);
+});
+
+const P = (id, name, kid) => Object.assign({ id, name }, kid ? { kid: true } : {});
+test('personnes en double : une fiche par personne, tâches et rendez-vous rattachés, rien de perdu, stable', () => {
+  const { QG } = load(NOW); const S = QG.store;
+  const st = { settings: { idMap: { a1: 'moi' }, people: [P('moi', 'A'), P('conjoint', 'B'), P('enfant1', 'X', 1), P('enfant2', 'Y', 1), P('enfant1', 'X', 1), P('enfant2', 'Y', 1), P('k1', 'X', 1), P('k2', 'Y', 1)], weekModes: { 'k1:2026-12-14': 'vacances' } },
+    tasks: [{ id: 't', title: 'k1', ownerId: 'k1', withIds: ['enfant1', 'k2'] }], events: [{ id: 'e', title: 'E', who: ['k1', 'enfant1'] }],
+    wellbeing: { moods: { k1: { '2026-12-01': { score: 3 } }, enfant1: { '2026-12-02': { score: 4 } } } } };
+  const o = S.migrate(st);
+  assert.strictEqual(o.settings.people.map((p) => p.id).join(), 'moi,conjoint,enfant1,enfant2');
+  assert.strictEqual(o.tasks[0].ownerId, 'enfant1'); assert.strictEqual(o.tasks[0].withIds.join(), 'enfant1,enfant2'); assert.strictEqual(o.tasks[0].title, 'k1');
+  assert.strictEqual(o.events[0].who.join(), 'enfant1');
+  assert.strictEqual(Object.keys(o.wellbeing.moods.enfant1).length, 2);
+  assert.strictEqual(o.settings.weekModes['enfant1:2026-12-14'], 'vacances');
+  assert.strictEqual(JSON.stringify(o.settings.idMap), JSON.stringify({ a1: 'moi', k1: 'enfant1', k2: 'enfant2' }));
+  assert.strictEqual(S.applyIdMap(JSON.stringify({ settings: { idMap: o.settings.idMap }, w: 'k1' }), o.settings.idMap), JSON.stringify({ settings: { idMap: o.settings.idMap }, w: 'enfant1' }));
+  assert.strictEqual(S.migrate(o).settings.people.length, 4);
+  const p = S.migrate({ settings: { people: [P('moi', 'A'), P('conjoint', 'B'), P('k1', 'X', 1), P('k2', 'Y', 1)] } }).settings.people;
+  assert.strictEqual(p.map((x) => x.id + x.name).join(), 'moiA,conjointB,enfant1X,enfant2Y');
+});
+test('envies : anciennes listes rangées du côté commun, « pour moi » et listes créées restent privées, sans effet la 2e fois', () => {
+  const { QG } = load(NOW); const S = QG.store;
+  const o = S.migrate({ wishes: { budget: '50 €', cats: [{ k: 'wc1', t: 'Ma liste', i: 'gift', tone: 'rose' }], items: [{ id: 'a', cat: 'livres', text: 'L', createdAt: NOW }, { id: 'b', cat: 'moi', text: 'M' }, { id: 'c', cat: 'wc1', text: 'C' }] } });
+  assert.strictEqual(o.famWishes.items.map((x) => x.id).join(), 'a'); assert.strictEqual(o.wishes.items.map((x) => x.id).join(), 'b,c'); assert.strictEqual(o.wishes.budget, '50 €');
+  assert.strictEqual(JSON.stringify(S.migrate(JSON.parse(JSON.stringify(o))).famWishes), JSON.stringify(o.famWishes));
+});
+test('envies : fusion sans perte, suppression respectée, même résultat dans les deux sens', () => {
+  const { QG } = load(NOW); const D = QG.wishes; const w = (id, at, text, ord) => ({ id, cat: 'livres', text, at, ord });
+  const a = { items: [w('1', 10, 'un', 1), w('2', 30, 'deux modifié', 2), w('4', 5, 'retiré', 4)], cats: [], gone: {} };
+  const b = { items: [w('1', 10, 'un', 1), w('2', 20, 'deux', 2), w('3', 15, 'trois', 1.5)], cats: [], gone: { 4: 9 } };
+  const m = D.merge(a, b); assert.strictEqual(m.items.map((x) => x.text).join(), 'un,trois,deux modifié');
+  assert.strictEqual(JSON.stringify(m), JSON.stringify(D.merge(b, a))); assert.strictEqual(JSON.stringify(D.merge(m, a)), JSON.stringify(m));
+});
+test('envies : ranger, changer de liste, cadenas, et refus de privatiser l’idée d’un autre', () => {
+  const { QG } = load(NOW); const S = QG.store; S.state = S.migrate({}); const D = QG.wishes, st = S.state;
+  const [x, y, z] = ['x', 'y', 'z'].map((t) => D.add(st, 'livres', t, 'moi')); const names = (k) => D.itemsOf(st, k).map((i) => i.text).join();
+  D.move(st, z, 'livres', x.id); assert.strictEqual(names('livres'), 'z,x,y'); D.move(st, z, 'livres', y.id); assert.strictEqual(names('livres'), 'x,z,y');
+  D.move(st, y, 'moi', null); assert.ok(D.isPrivate(st, y)); assert.ok(!JSON.stringify(st.famWishes.items).includes('"y"'));
+  D.move(st, y, 'livres', null); assert.strictEqual(names('livres'), 'x,z,y'); assert.strictEqual(D.merge(st.famWishes, { items: [], cats: [], gone: st.famWishes.gone }).items.length, 3, 'remise en commun : pas effacée par son ancienne suppression');
+  const o = D.add(st, 'livres', 'idée', 'enfant1'); assert.strictEqual(D.canMove(st, o, 'moi', 'moi'), false); assert.strictEqual(D.canMove(st, o, 'restos', 'moi'), true);
+  const l = D.addList(st, { t: 'L', i: 'gift', tone: 'rose', priv: true }, 'moi'); D.add(st, l.k, 'secret', 'moi'); assert.ok(!JSON.stringify(st.famWishes).includes('secret'));
+  D.setPrivate(st, l.k, false); assert.ok(JSON.stringify(st.famWishes.items).includes('secret')); D.add(st, l.k, 'autre', 'enfant2'); assert.strictEqual(D.canLock(st, l.k, 'moi'), false);
+});
+test('envies → agenda : titre avec verbe, privé reste perso ; chantiers hors objectifs et hors ménage', () => {
+  const { QG } = load(NOW); const S = QG.store; S.state = S.migrate({ projects: [{ id: 'c', name: 'C', domainId: 'maison' }, { id: 'o', name: 'O', domainId: 'maison', chantier: null }], tasks: [{ id: 's', title: 'Poncer', projectId: 'c', domainId: 'maison' }, { id: 'm', title: 'Vitres', domainId: 'maison' }] });
+  const D = QG.wishes, st = S.state; const t = D.taskFor(st, D.add(st, 'livres', 'Titre', 'moi'), '2026-12-20');
+  assert.strictEqual(t.title, 'Acheter : Titre'); assert.strictEqual(t.domainId, 'famille'); assert.strictEqual(D.taskFor(st, D.add(st, 'cadeaux', 'G', 'moi'), '2026-12-20').domainId, 'perso');
+  assert.strictEqual(S.goals().map((p) => p.id).join(), 'o'); assert.strictEqual(st.tasks.filter((x) => S.isWorksTask(x)).map((x) => x.id).join(), 's');
 });
 console.log(`\n${passed} réussi(s), ${failed} échoué(s)`);
 process.exit(failed ? 1 : 0);

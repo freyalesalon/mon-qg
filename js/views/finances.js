@@ -6,75 +6,31 @@
   QG.spaceExtras = QG.spaceExtras || {};
   // Le panneau de réglages reste ouvert/fermé comme on l'a laissé (il serait sinon refermé à chaque enregistrement).
   document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('horse-set')) QG.horseSetOpen = e.target.open; }, true);
-  QG.spaceExtras.finances = (params) => budgetCards() + horseCard(params);
+  QG.spaceExtras.finances = (params) => sheetsCard() + horseCard(params) + proCard();
 
-  // ---------- Budget familial (synthèse manuelle) + Freya (pro), séparés ----------
-  const money = (v) => (v == null || v === '' ? '' : (+v).toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(+v) ? 0 : 2, maximumFractionDigits: 2 }));
-  const budgetCards = () => {
-    const f = S.state.finance; const today = U.today();
-    // Si la lecture automatique du Google Sheets est réglée, ses chiffres remplacent la saisie manuelle (qui reste en secours).
-    const GS = QG.sheetFeed; const gs = GS && GS.link() ? GS.cache() : null;
-    const fam = gs ? Object.assign({}, f.family, Object.fromEntries(['available', 'savings', 'groceriesBudget', 'groceriesSpent'].filter((k) => gs[k] != null).map((k) => [k, gs[k]])),
-      { bills: gs.bills.map((b) => Object.assign({ fromSheet: true, paid: false }, b)).concat(f.family.bills), updatedAt: gs.readAt }) : f.family;
-    const left = fam.groceriesBudget != null && fam.groceriesBudget !== '' ? (+fam.groceriesBudget || 0) - (+fam.groceriesSpent || 0) : null;
-    const bills = fam.bills.slice().sort((a, b) => (a.paid - b.paid) || (a.date || '9999').localeCompare(b.date || '9999'));
-    const due30 = fam.bills.filter((b) => !b.paid && b.date && b.date <= U.addDays(today, 30)).reduce((n, b) => n + (+b.amount || 0), 0);
-    const pro = (S.state.settings.domains.find((d) => d.pro) || {}).id;
-    const m = pro && QG.business ? QG.business.month(S.state, pro, today.slice(0, 7)) : null;
-    const fromGs = (k) => gs && gs[k] != null;
-    const field = (k, label, v) => fromGs(k) ? `<span class="fin-v fin-ro" title="Lu dans ton Google Sheets">${U.esc(money(v))}<i>€</i></span>`
-      : `<span class="fin-v"><input type="text" inputmode="decimal" value="${U.esc(money(v))}" data-change="fin-set" data-k="${k}" placeholder="—" aria-label="${label} en euros"><i>€</i></span>`;
-    const tile = (k, label, v, tone) => `<div class="fin-tile ${tone || ''}"><span class="fin-k">${label}</span>${field(k, label, v)}</div>`;
-    return `<section class="card fin-card">
-      <div class="card-head"><h2>${ui.icon('home')}Budget familial</h2>
-        ${f.sheetUrl ? `<a class="btn btn-primary btn-sm" href="${U.esc(f.sheetUrl)}" target="_blank" rel="noopener noreferrer">${ui.icon('link')}Ouvrir mon Google Sheets</a>` : ''}</div>
-      <div class="fin-grid">
-        ${tile('available', 'Reste disponible', fam.available, 'is-main')}
-        ${tile('savings', 'Épargne', fam.savings)}
-        <div class="fin-tile fin-groc"><span class="fin-k">Courses du mois</span>
-          <span class="fin-two">${field('groceriesSpent', 'Courses dépensées', fam.groceriesSpent)}<span class="muted small">dépensés sur</span>${field('groceriesBudget', 'Budget courses', fam.groceriesBudget)}</span>
-          ${left != null ? `<span class="fin-left ${left < 0 ? 'is-neg' : ''}">Reste ${U.fmtEuro(left)}</span><span class="progress"><span style="width:${Math.max(0, Math.min(100, Math.round((+fam.groceriesSpent || 0) / (+fam.groceriesBudget || 1) * 100)))}%"></span></span>` : ''}</div>
-        <div class="fin-tile"><span class="fin-k">Factures à venir (30 j.)</span><span class="fin-big">${U.fmtEuro(due30)}</span></div>
-      </div>
-      <p class="fin-upd muted small">${gs ? `${ui.icon('link')}Lu dans ton Google Sheets le ${U.esc(U.fmtDateTime(gs.readAt))}${GS.status.state === 'error' ? ` · <span class="is-late-text">dernière lecture impossible : ${U.esc(GS.status.message)}</span>` : ''}` : fam.updatedAt ? `Chiffres mis à jour le ${U.esc(U.fmtDateTime(fam.updatedAt))}` : 'Recopie ici les 3 ou 4 chiffres clés de ton Google Sheets, ou règle la lecture automatique en bas de la carte.'}</p>
-      <div class="fin-bills"><span class="w-k">Factures à venir</span>
-        ${bills.length ? `<ul class="fin-bill-list">${bills.map((b) => `<li class="${b.paid ? 'is-paid' : ''} ${!b.paid && b.date && b.date < today ? 'is-late' : ''}">
-            ${b.fromSheet ? `<span class="fin-gs" title="Lu dans ton Google Sheets">${ui.icon('link')}${U.esc(b.label)}</span>` : `<label class="check"><input type="checkbox" data-change="bill-paid" data-id="${b.id}" ${b.paid ? 'checked' : ''}><span>${U.esc(b.label)}</span></label>`}
-            <span class="muted small">${b.date ? U.esc(U.fmtShort(b.date)) : ''}</span><b>${U.fmtEuro(+b.amount || 0)}</b>
-            ${b.fromSheet ? '<span></span>' : `<button type="button" class="icon-btn" data-action="bill-del" data-id="${b.id}" aria-label="Supprimer ${U.esc(b.label)}">${ui.icon('close')}</button>`}</li>`).join('')}</ul>` : '<p class="muted small">Aucune facture notée.</p>'}
-        <form class="fin-bill-add"><input type="text" name="label" placeholder="Facture (électricité, assurance…)" required aria-label="Facture"><input type="text" inputmode="decimal" name="amount" placeholder="Montant €" aria-label="Montant en euros"><input type="date" name="date" aria-label="Date"><button type="submit" class="btn btn-soft btn-sm">${ui.icon('plus')}Ajouter</button></form>
-      </div>
-      <details class="fin-set"><summary>${ui.icon('link')}Lien vers mon Google Sheets</summary>
-        <label class="field"><span class="field-label">Adresse du fichier (copiée depuis la barre d’adresse de Google Sheets)</span><input type="url" value="${U.esc(f.sheetUrl || '')}" data-change="fin-sheet" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
-        <p class="field-hint">Ce lien ouvre seulement ton fichier ; il reste privé.</p>
-      </details>
-    </section>
-    ${m ? `<a class="card fin-pro" href="#/freya?onglet=salon"><span class="fin-pro-h">${ui.icon('sparkle')}<b>Freya (pro)</b><small>séparé du budget familial</small></span>
-      <span class="fin-pro-kpis"><span><b>${U.fmtEuro(m.revenue)}</b><small>encaissé ce mois-ci</small></span>${m.provision != null ? `<span><b>${U.fmtEuro(m.provision)}</b><small>à mettre de côté (cotisations)</small></span>` : ''}<span><b>${m.paidCount}</b><small>rendez-vous payés</small></span></span>
-      <span class="btn-link">Voir le détail ${ui.icon('arrowRight')}</span></a>` : ''}`;
+  // ---------- Google Sheets (budget familial, Freya) + synthèse Freya (pro) ----------
+  const SHEETS = [{ k: 'sheetUrl', label: 'Budget familial', add: 'Relier mon budget familial', icon: 'home' }, { k: 'sheetUrlPro', label: 'Freya (pro)', add: 'Relier mon fichier Freya', icon: 'sparkle' }];
+  const sheetsCard = () => {
+    const f = S.state.finance;
+    return `<section class="card fin-sheets"><div class="card-head"><h2>${ui.icon('wallet')}Mes Google Sheets</h2></div>
+      <div class="fin-links">${SHEETS.map((x) => (f[x.k]
+        ? `<span class="fin-link"><a class="btn btn-primary" href="${U.esc(f[x.k])}" target="_blank" rel="noopener noreferrer">${ui.icon(x.icon)}${x.label}</a><button type="button" class="icon-btn" data-action="sheet-link" data-k="${x.k}" aria-label="Changer le lien : ${x.label}" title="Changer le lien">${ui.icon('edit')}</button></span>`
+        : `<button type="button" class="btn btn-soft" data-action="sheet-link" data-k="${x.k}">${ui.icon('plus')}${x.add}</button>`)).join('')}</div></section>`;
   };
-  const fam = () => S.state.finance.family;
-  const amount = (v) => { const n = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : null; };
-  QG.actions['fin-set'] = (el) => { fam()[el.dataset.k] = amount(el.value); fam().updatedAt = new Date().toISOString(); S.commit(); };
-  QG.actions['fin-sheet'] = (el) => { const v = el.value.trim(); if (v && !/^https:\/\/docs\.google\.com\//.test(v)) { ui.toast('Colle l’adresse d’un fichier Google Sheets (https://docs.google.com/…).', 'error'); return; } S.state.finance.sheetUrl = v; S.commit(); };
-  QG.actions['bill-paid'] = (el) => { const b = fam().bills.find((x) => x.id === el.dataset.id); if (b) { b.paid = el.checked; S.commit(); } };
-  QG.actions['bill-del'] = (el) => { fam().bills = fam().bills.filter((x) => x.id !== el.dataset.id); S.commit(); };
-  QG.spaceMounts = QG.spaceMounts || {};
-  QG.actions['gs-unlink'] = () => { QG.sheetFeed.setLink(null); S.commit(); ui.toast('Lecture automatique arrêtée : retour à la saisie manuelle'); };
-  QG.spaceMounts.finances = (root) => {
-    const gf = root.querySelector('.fin-gs-form');
-    if (gf) gf.addEventListener('submit', async (e) => {
-      e.preventDefault(); const d = ui.formData(gf);
-      if (!QG.sheetFeed.valid(d.url)) { ui.toast('L’adresse doit commencer par https://script.google.com/', 'error'); return; }
-      if (!(d.key || '').trim()) { ui.toast('Colle aussi la clé (cellule B2).', 'error'); return; }
-      QG.sheetFeed.setLink(d.url, d.key); ui.toast('Lecture en cours…');
-      const ok = await QG.sheetFeed.refresh(); QG.render();
-      ui.toast(ok ? 'Chiffres lus dans ton Google Sheets' : QG.sheetFeed.status.message, ok ? 'success' : 'error');
-    });
-    const f = root.querySelector('.fin-bill-add'); if (!f) return;
-    f.addEventListener('submit', (e) => { e.preventDefault(); const d = ui.formData(f); const label = (d.label || '').trim(); if (!label) return;
-      fam().bills.push({ id: U.uid('b'), label, amount: amount(d.amount) || 0, date: d.date || null, paid: false }); fam().updatedAt = new Date().toISOString(); S.commit();
-      setTimeout(() => { const i = document.querySelector('.fin-bill-add [name=label]'); if (i) i.focus(); }, 20); });
+  const proCard = () => {
+    const pro = S.defaultProDomain(); const m = pro && QG.business ? QG.business.month(S.state, pro, U.today().slice(0, 7)) : null;
+    return m ? `<a class="card fin-pro" href="#/freya?onglet=salon"><span class="fin-pro-h">${ui.icon('sparkle')}<b>Freya (pro)</b></span>
+      <span class="fin-pro-kpis"><span><b>${U.fmtEuro(m.revenue)}</b><small>encaissé ce mois-ci</small></span>${m.provision != null ? `<span><b>${U.fmtEuro(m.provision)}</b><small>à mettre de côté (cotisations)</small></span>` : ''}<span><b>${m.paidCount}</b><small>rendez-vous payés</small></span></span>
+      <span class="btn-link">Voir le détail ${ui.icon('arrowRight')}</span></a>` : '';
+  };
+  QG.actions['sheet-link'] = (el) => {
+    const x = SHEETS.find((y) => y.k === el.dataset.k); const f = S.state.finance;
+    ui.modal({ title: `Google Sheets : ${x.label}`, body: `<form id="sheet-form"><label class="field"><span class="field-label">Adresse du fichier</span><input type="url" name="url" value="${U.esc(f[x.k] || '')}" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+        <p class="field-hint">Ouvre ton fichier, copie l’adresse en haut du navigateur et colle-la ici. Le lien n’est visible que par toi.</p></form>`,
+      actions: [{ label: 'Annuler' }, { label: 'Enregistrer', kind: 'primary', run: (m) => {
+        const v = m.querySelector('[name=url]').value.trim();
+        if (v && !/^https:\/\/docs\.google\.com\//.test(v)) { ui.toast('Colle l’adresse d’un fichier Google Sheets (https://docs.google.com/…).', 'error'); return false; }
+        f[x.k] = v; S.commit(); ui.toast(v ? 'Lien enregistré' : 'Lien retiré', 'success'); return true; } }] });
   };
 
   const horseCard = (params) => {

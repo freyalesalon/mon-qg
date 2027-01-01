@@ -100,7 +100,7 @@
 
       const mealHtml = QG.food ? QG.food.homeLink(who) : '';
 
-      const projects = st.projects.filter((p) => p.showOnHome && p.status === 'actif');
+      const projects = S.goals(st).filter((p) => p.showOnHome && p.status === 'actif');
       const projHtml = projects.length ? `<ul class="mini-list proj-mini">${projects.map((p) => { const pr = S.projectProgress(p); return `<li><a href="#/objectifs" class="link-btn">${U.esc(p.name)}</a><div class="progress" role="progressbar" aria-valuenow="${pr}" aria-valuemin="0" aria-valuemax="100" aria-label="Avancement ${pr} %"><span style="width:${pr}%"></span></div>${(() => { const n = S.nextStep(p); return n ? `<span class="small">${ui.icon('arrowRight', 'ic-inline')}${U.esc(n.title)}</span>` : ''; })()}</li>`; }).join('')}</ul>` : '<p class="muted">Aucun objectif affiché sur l’accueil.</p>';
 
       const backupDays = st.meta.lastExportAt ? U.diffDays(st.meta.lastExportAt.slice(0, 10), today) : null;
@@ -157,6 +157,7 @@
           </header>
           ${QG.schoolHol && !QG.schoolHol.zone() && !st.settings.schoolZoneAsked ? `<p class="ag-hint">${ui.icon('school')}Afficher les vacances scolaires dans l’agenda : <button type="button" class="btn-link" data-action="school-zone">choisir ma zone</button></p>` : ''}
           ${feedWarn}
+          ${vue === 'semaine' && QG.wishTray ? QG.wishTray() : ''}
           ${agBody}
         </section>`;
 

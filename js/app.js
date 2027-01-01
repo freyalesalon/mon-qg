@@ -21,7 +21,7 @@
     { id: 'finances', label: 'Finances', icon: 'wallet', group: 'la maison' },
     { id: 'objectifs', label: 'Mes objectifs', icon: 'target', group: 'mes rêves', route: 'objectifs', sub: '' },
     { id: 'vision', label: 'Vision board', icon: 'heart', group: 'mes rêves', route: 'objectifs', sub: 'vision', href: '#/objectifs?vue=vision' },
-    { id: 'envies', label: 'Mes envies', icon: 'plane', group: 'mes rêves', route: 'objectifs', sub: 'envies', href: '#/objectifs?vue=envies' },
+    { id: 'envies', label: 'Nos envies', icon: 'plane', group: 'mes rêves', route: 'objectifs', sub: 'envies', href: '#/objectifs?vue=envies' },
     { id: 'reglages', label: 'Réglages', icon: 'settings', group: ' ' }
   ];
   const MOBILE = ['aujourdhui', 'taches', 'salon', 'objectifs'];
@@ -190,8 +190,6 @@
     salon();
     // Synchronisation entre appareils (si un compte est connecté sur cet appareil).
     try { if (QG.sync) { QG.sync.init(); QG.sync.onStatus(() => { if (QG.route.name === 'reglages' && !document.querySelector('.modal-backdrop, dialog[open]')) QG.render(); }); } } catch (e) { console.warn('Synchronisation indisponible', e); }
-    // Budget familial (Google Sheets) : relu à chaque ouverture si le lien est réglé.
-    if (QG.sheetFeed && QG.sheetFeed.link()) QG.sheetFeed.refresh().then(() => { if (QG.route.name === 'finances' && !document.querySelector('.modal-backdrop, dialog[open]')) QG.render(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && QG.salonFeed && Date.now() - (QG.salonFeed.lastTry || 0) > 30 * 60000) salon();
     });

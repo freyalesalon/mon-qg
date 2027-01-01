@@ -370,7 +370,7 @@
       <div class="filters tsearch" ${p.q || p.cherche || p.qui || p.projet ? '' : 'hidden'}>
         <label class="search-field">${ui.icon('search')}<input type="search" id="task-search" placeholder="Rechercher…" value="${U.esc(p.q || '')}" aria-label="Rechercher une tâche"></label>
         ${ui.select('qui', [{ value: '', label: 'Tout le monde' }].concat(ui.personOptions()), p.qui || '', 'data-filter="qui" aria-label="Filtrer par responsable"')}
-        ${ui.select('projet', [{ value: '', label: 'Tous les objectifs' }].concat(st.projects.map((x) => ({ value: x.id, label: x.name }))), p.projet || '', 'data-filter="projet" aria-label="Filtrer par objectif"')}
+        ${ui.select('projet', [{ value: '', label: 'Objectifs et chantiers' }].concat(ui.projectOptions().slice(1)), p.projet || '', 'data-filter="projet" aria-label="Filtrer par objectif"')}
       </div>`;
 
       let content;

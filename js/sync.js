@@ -3,10 +3,10 @@
    - les données restent d'abord sur l'appareil (localStorage) : l'appli marche hors ligne comme avant ;
    - espace personnel users/{uid}/parts/{partie} : lisible seulement par ce compte (règles Firestore) ;
    - espace famille foyers/{code}/parts/{partie} : lisible seulement par les membres du foyer ;
-   - ce qui est partagé : cuisine, budget familial, réglages communs (personnes, domaines, disponibilités,
-     travaux, cheval) et, dans les tâches / rendez-vous / objectifs, ce qui relève de la maison, de la famille,
-     de la cuisine ou des finances, ou qui concerne une autre personne que soi. Jamais le professionnel (Freya),
-     ni le bien-être, les envies, la vision, les notes, le planner ;
+   - ce qui est partagé : cuisine, listes d'envies communes, réglages communs (personnes, domaines, disponibilités,
+     travaux) et, dans les tâches / rendez-vous / objectifs, ce qui relève de la maison, de la famille,
+     de la cuisine, ou qui concerne une autre personne que soi. Jamais le professionnel (Freya),
+     ni les finances, le cheval, le bien-être, les listes d'envies privées, la vision, les notes, le planner ;
    - on n'envoie que les parties modifiées, et on reçoit en direct celles modifiées ailleurs ;
    - avant d'appliquer une modification venue d'ailleurs, une copie de sécurité locale est faite.
    Les photos et le lien privé de l'agenda du salon restent sur chaque appareil. */
@@ -20,9 +20,11 @@
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* plein */ } }, del: (k) => { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
 
   // ---------- Ce qui est partagé ----------
-  const SHARED_WHOLE = ['kitchen', 'finance'];
+  const SHARED_WHOLE = ['kitchen', 'famWishes'];
+  const MERGED = ['famWishes'];      // fusionné élément par élément au lieu de « le dernier gagne »
+  const RETIRED = ['finance'];       // partagé jusqu'à la v3.21, privé depuis : retiré de l'espace commun
   const SPLIT = ['tasks', 'events', 'projects'];
-  const SHARED_SETTINGS = ['people', 'domains', 'availability', 'travaux', 'horse', 'lunch'];
+  const SHARED_SETTINGS = ['people', 'domains', 'availability', 'travaux', 'lunch'];
   const SHARED_DOMAINS = ['maison', 'famille', 'cuisine'];
   const isProDomain = (st, id) => { if (!id) return false; if (/^freya/.test(id)) return true; const d = ((st.settings || {}).domains || []).find((x) => x.id === id); return !!(d && d.pro); };
   // me = la personne du compte (fixée à l'entrée dans le foyer), pas la personne affichée à l'écran :
@@ -55,7 +57,6 @@
   // Reconstruit une partie de l'état à partir de ce qui arrive et de l'autre moitié locale.
   Y.combine = (k, incoming, otherPart) => {
     if (SPLIT.includes(k)) { const inc = Array.isArray(incoming) ? incoming : []; const ids = new Set(inc.map((x) => x.id)); return inc.concat((otherPart || []).filter((x) => !ids.has(x.id))); }
-    if (k === 'settings') return Object.assign({}, otherPart || {}, incoming || {});
     return incoming;
   };
 
@@ -151,6 +152,38 @@
   Y.resumeChoice = () => { if (uid()) firstLink(); };
 
   // ---- Réception ----
+  let ownHorse = false;   // les réglages du cheval ont déjà été reçus depuis l'espace privé
+  // Réglages : on complète ceux de l'appareil sans jamais en retirer, et chaque espace ne fournit que les siens.
+  const receiveSettings = (kind, incoming, inFoyer, force) => {
+    let inc = incoming || {};
+    if (inFoyer) {
+      const horse = kind === 'f' && force && me() === 'moi' && !ownHorse ? inc.horse : null;   // partagé jusqu'à la v3.21
+      inc = pick(inc, SHARED_SETTINGS, kind === 'f'); if (horse) inc.horse = horse;
+    }
+    if (kind === 'u' && inc.horse) ownHorse = true;
+    S.state.settings = S.fixPeople({ settings: Object.assign({}, S.state.settings, inc) }).settings;
+  };
+  // Les finances étaient communes : la personne qui a créé l'espace les récupère en privé (voir retireShared).
+  const recoverRetired = (k, data, force) => {
+    if (me() !== 'moi' || lastSynced['u/' + k] !== undefined) return false;
+    const h = hash(data.json), old = lastSynced['f/' + k];
+    if (!force && (old === undefined || h === old || hash(JSON.stringify(S.state[k])) !== old)) return false;
+    try { S.state[k] = JSON.parse(data.json); return true; } catch (e) { return false; }
+  };
+  // Retire de l'espace commun ce qui n'est plus partagé, une fois la copie privée bien enregistrée.
+  const retireShared = (docs) => {
+    const old = docs.filter((d) => RETIRED.includes(d.id));
+    if (!old.length || me() !== 'moi') return;
+    push(false).then(() => Promise.all(old.map((d) => d.ref.delete()))).then(() => { old.forEach((d) => { delete lastSynced['f/' + d.id]; }); saveHashes(); }).catch(() => { /* nouvel essai à la prochaine ouverture */ });
+  };
+  // Chez les autres membres : les finances reçues avant la v3.22 sont retirées de l'appareil.
+  const forgetRetired = () => {
+    if (!fid() || me() === 'moi') return;
+    RETIRED.filter((k) => lastSynced['f/' + k] !== undefined).forEach((k) => {
+      S.state[k] = S.emptyState()[k]; S.state.settings.horse = S.defaultSettings().horse; delete lastSynced['f/' + k];
+      applying = true; S.save(); applying = false; saveHashes();
+    });
+  };
   const applyDocs = (kind, docs, force) => {
     let changed = false;
     const inFoyer = !!fid();
@@ -158,17 +191,30 @@
       const k = d.id; const data = d.data() || {};
       if (EXCLUDE.has(k) || typeof data.json !== 'string') return;
       const mine = parts();
+      if (kind === 'f' && RETIRED.includes(k)) { if (recoverRetired(k, data, force)) changed = true; return; }
       if (inFoyer && !(k in mine[kind])) return;   // ex. ancienne fiche « cuisine » personnelle, remplacée par celle du foyer
       const key = kind + '/' + k, h = hash(data.json);
       if (!force && h === lastSynced[key]) return;
       const localJson = JSON.stringify(mine[kind][k] === undefined ? null : mine[kind][k]);
       if (hash(localJson) === h) { lastSynced[key] = h; return; }
-      const dirty = lastSynced[key] !== undefined && hash(localJson) !== lastSynced[key];
+      const merged = MERGED.includes(k);
+      const dirty = !merged && lastSynced[key] !== undefined && hash(localJson) !== lastSynced[key];
       if (!force && dirty && (data.at || 0) < Y.lastLocalChange) return;   // modifié ici plus récemment : c'est la version d'ici qui part
       if (!force && !snapTaken) { S.pushSnapshot('Avant une mise à jour venue d’un autre appareil'); snapTaken = true; }
       try {
         const incoming = JSON.parse(S.applyIdMap(data.json, (S.state.settings || {}).idMap));
         if (kind === 'f' && SPLIT.includes(k) && Array.isArray(incoming)) incoming.forEach((x) => { if (x && !isProDomain(S.state, x.domainId)) x.shared = true; });
+        if (merged) { S.state[k] = QG.wishes.merge(force ? null : S.state[k], incoming); lastSynced[key] = h; changed = true; return; }
+        if (k === 'settings') {
+          const before = (S.state.settings.people || []).length;
+          receiveSettings(kind, incoming, inFoyer, force);
+          const now = JSON.stringify(parts()[kind].settings);
+          // Reçu d'une ancienne version qui rajoute des personnes en double : une fois nettoyé, rien de neuf.
+          // On ne renvoie rien, sinon les deux versions se répondraient sans fin.
+          const same = now === localJson && before === S.state.settings.people.length;
+          lastSynced[key] = same ? hash(localJson) : h; if (!same) changed = true;
+          return;
+        }
         S.state[k] = inFoyer ? Y.combine(k, incoming, mine[kind === 'u' ? 'f' : 'u'][k]) : incoming;
         lastSynced[key] = h; changed = true;
       } catch (e) { /* fiche illisible : ignorée */ }
@@ -181,11 +227,12 @@
     return changed;
   };
   const listen = () => {
-    stop();
+    stop(); forgetRetired();
     const onSnap = (kind) => (snap) => {
       const docs = snap.docChanges().filter((c) => c.type !== 'removed' && !c.doc.metadata.hasPendingWrites).map((c) => c.doc);
       if (applyDocs(kind, docs, false) && Y.status.lastAt) QG.ui.toast(kind === 'f' ? 'Mis à jour par ta famille' : 'Mis à jour depuis un autre appareil', 'info');
       set({ state: 'ok', lastAt: new Date().toISOString(), message: '' });
+      if (kind === 'f') retireShared(docs);
       schedule();   // envoie ce qui a été modifié ici pendant que l'appli était hors ligne
     };
     const onErr = (err) => set({ state: 'error', message: Y.message(err) });

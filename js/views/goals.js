@@ -51,13 +51,13 @@
     render(p) {
       const st = S.state;
       const tabs = '';   // pages séparées dans le menu
-      if (p.vue === 'envies') { const w = (st.wishes && st.wishes.items) || []; return `${ui.pageHead({ eyebrow: 'à vivre', title: 'Mes envies', stats: [{ n: w.filter((x) => !x.done).length, label: 'à vivre', tone: 'today' }, { n: w.filter((x) => x.done).length, label: 'déjà vécues', tone: 'done' }] })}${tabs}${QG.wishesPage()}`; }
+      if (p.vue === 'envies') { const w = st.famWishes.items.concat(st.wishes.items); return `${ui.pageHead({ eyebrow: 'à vivre', title: 'Nos envies', stats: [{ n: w.filter((x) => !x.done).length, label: 'à vivre', tone: 'today' }, { n: w.filter((x) => x.done).length, label: 'déjà vécues', tone: 'done' }] })}${tabs}${QG.wishesPage()}`; }
       if (p.vue === 'vision') return `${ui.pageHead({ eyebrow: 'cap', title: 'Vision board' })}${tabs}${QG.visionPage()}`;
       const statut = p.statut || 'actif';
-      let list = st.projects.filter((x) => x.status === statut);
+      let list = S.goals(st).filter((x) => x.status === statut);
       if (p.domaine) list = list.filter((x) => x.domainId === p.domaine);
       list.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
-      const count = (s) => st.projects.filter((x) => x.status === s).length;
+      const count = (s) => S.goals(st).filter((x) => x.status === s).length;
       const seg = (v, l) => `<a href="#/objectifs?statut=${v}${p.domaine ? '&domaine=' + p.domaine : ''}" class="seg ${statut === v ? 'active' : ''}">${l} <span class="seg-count">${count(v)}</span></a>`;
       return `
         ${ui.pageHead({ eyebrow: 'cap', title: 'Mes objectifs', stats: [{ n: count('actif'), label: 'en cours', tone: 'today', href: '#/objectifs?statut=actif' }, { n: count('en_pause'), label: 'en pause', tone: 'sort', href: '#/objectifs?statut=en_pause' }, { n: count('termine'), label: count('termine') > 1 ? 'atteints' : 'atteint', tone: 'done', href: '#/objectifs?statut=termine' }],
@@ -132,7 +132,7 @@
         const patch = { name: d.name.trim(), domainId: d.domainId || null, dueDate: d.dueDate || null, objective: d.objective, showOnHome: !!d.showOnHome, demo: false };
         if (!isNew) patch.status = d.status;
         let pid = p.id;
-        if (isNew) { const np = S.normProject(Object.assign(patch, { id: U.uid('p') })); pid = np.id; S.state.projects.push(np); }
+        if (isNew) { const np = S.normProject(Object.assign(patch, { id: U.uid('p'), chantier: null })); pid = np.id; S.state.projects.push(np); }
         else {
           Object.assign(S.project(p.id), patch);
           // Le domaine de l'objectif suit sur ses étapes qui n'en avaient pas.

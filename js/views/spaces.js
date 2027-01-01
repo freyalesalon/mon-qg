@@ -15,7 +15,7 @@
     maison: { title: 'Maison et travaux', eyebrow: 'Foyer', icon: 'home', domains: ['maison'], phase: 2,
       tabs: [
         { id: 'chantiers', label: 'Chantiers', domains: [], extras: 'maison-chantiers', coming: [] },
-        { id: 'menage', label: 'Ménage et tâches', domains: ['maison'], extras: 'maison', coming: [] }
+        { id: 'menage', label: 'Ménage et tâches', domains: ['maison'], extras: 'maison', goals: false, coming: [] }
       ],
       coming: [] },
     famille: { title: 'Famille', eyebrow: 'Foyer', icon: 'users', domains: ['famille'], phase: 2,
@@ -26,7 +26,7 @@
         { id: 'recettes', label: 'Recettes', domains: [], extras: 'cuisine-recettes', coming: [] }
       ],
       coming: [] },
-    finances: { title: 'Finances', eyebrow: 'Budget', icon: 'wallet', domains: ['finances'], phase: 3,
+    finances: { title: 'Finances', eyebrow: 'Budget', icon: 'wallet', domains: [], phase: 3,
       coming: [] },
     bienetre: { title: 'Bien-être', eyebrow: 'Pour toi', icon: 'leaf', domains: ['bienetre'], phase: 2,
       coming: ['Routines de renforcement musculaire, marche facultative', 'Équitation reprise depuis l’agenda'] }
@@ -42,14 +42,15 @@
         const domains = tab ? tab.domains : sp.domains;
         const coming = tab ? tab.coming : sp.coming;
         const inDom = (x) => domains.includes(x.domainId);
-        const tasks = st.tasks.filter((t) => inDom(t) && t.status !== 'terminee')
+        const tasks = st.tasks.filter((t) => inDom(t) && t.status !== 'terminee' && !S.isWorksTask(t, st))
           .sort((a, b) => ([a.dueDate, a.plannedDate].filter(Boolean).sort()[0] || '9999').localeCompare([b.dueDate, b.plannedDate].filter(Boolean).sort()[0] || '9999'));
         const upcoming = [];
         for (let i = 0; i < 14; i++) {
           const d = U.addDays(today, i);
           QG.recur.eventsOn(st, d).filter(inDom).forEach((e) => upcoming.push({ d, e }));
         }
-        const projects = st.projects.filter((p) => inDom(p) && p.status !== 'termine');
+        const withGoals = !(tab && tab.goals === false);
+        const projects = S.goals(st).filter((p) => inDom(p) && p.status !== 'termine');
         const taskBlock = (domId) => {
           const list = tasks.filter((t) => t.domainId === domId);
           const dom = S.domain(domId);
@@ -62,8 +63,8 @@
         return `
           ${ui.pageHead({ eyebrow: tab ? sp.title : sp.eyebrow, title: U.esc(tab ? tab.label : sp.title), stats: domains.length ? [
             { n: tasks.length, label: tasks.length > 1 ? 'tâches' : 'tâche', tone: 'today', href: '#/taches' + (domains.length === 1 ? '?domaine=' + domains[0] : '') },
-            { n: upcoming.length, label: 'rdv 14 j.', tone: 'sort', href: '#/agenda' },
-            { n: projects.length, label: projects.length > 1 ? 'objectifs' : 'objectif', tone: 'done', href: '#/objectifs' }] : [],
+            { n: upcoming.length, label: 'rdv 14 j.', tone: 'sort', href: '#/agenda' }].concat(!withGoals ? [] : [
+            { n: projects.length, label: projects.length > 1 ? 'objectifs' : 'objectif', tone: 'done', href: '#/objectifs' }]) : [],
             actions: domains.length ? `<button type="button" class="tq-go" data-action="new-task" data-domain="${domains[0]}" aria-label="Nouvelle tâche" title="Nouvelle tâche">${ui.icon('plus')}</button>` : '' })}
           ${''}
           ${(() => { const k = !tab ? key : tab.extras === true ? key : tab.extras; return k && QG.spaceExtras && QG.spaceExtras[k] ? QG.spaceExtras[k](params) : ''; })()}
@@ -76,10 +77,10 @@
                 <header class="card-head"><h2>${ui.icon('calendar')}Prochains rendez-vous</h2></header>
                 ${upcoming.length ? `<ul class="mini-list">${upcoming.slice(0, 8).map(({ d, e }) => `<li><span class="mini-time">${U.esc(U.cap(U.fmtShort(d)))}${e.allDay ? '' : ' · ' + e.start}</span><button type="button" class="link-btn" data-action="event-edit" data-id="${e.id}" data-date="${d}">${U.esc(e.title)}</button></li>`).join('')}</ul>` : '<p class="muted">Rien dans les 14 prochains jours.</p>'}
               </section>
-              <section class="card">
+              ${withGoals ? `<section class="card">
                 <header class="card-head"><h2>${ui.icon('target')}Objectifs</h2><a class="btn-link" href="#/objectifs">Tous</a></header>
                 ${projects.length ? `<ul class="mini-list proj-mini">${projects.map((p) => { const pr = S.projectProgress(p); return `<li><button type="button" class="link-btn" data-action="project-edit" data-id="${p.id}">${U.esc(p.name)}</button><div class="progress" aria-label="Avancement ${pr} %"><span style="width:${pr}%"></span></div></li>`; }).join('')}</ul>` : '<p class="muted">Aucun objectif dans cet espace.</p>'}
-              </section>
+              </section>` : ''}
               ${coming.length ? `<section class="card card-pastel">
                 <header class="card-head"><h2>${ui.icon('seedling')}Bientôt ici</h2></header>
                 <ul class="plain-list">${coming.map((c) => `<li>${U.esc(c)}</li>`).join('')}</ul>

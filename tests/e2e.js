@@ -9,10 +9,11 @@ const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
 const SHOTS = process.argv[2];
 let passed = 0, failed = 0;
 async function step(name, fn) {
+  if (process.env.E2E_ONLY && passed + failed && !name.includes(process.env.E2E_ONLY)) return;   // un seul parcours, pour mettre au point
   try { await fn(); passed++; console.log('  ✓ ' + name); } catch (e) {
     failed++; console.log('  ✗ ' + name + '\n    ' + e.message.split('\n')[0]);
     // Un échec laisse souvent une fenêtre ouverte, qui bloquerait tous les parcours suivants : on recharge la page.
-    if (process.env.E2E_DEBUG && global.__page) { console.log('    (détail) ' + e.message.split('\n').slice(0, 4).join(' | ')); try { await global.__page.screenshot({ path: '/tmp/claude-0/s/974204860227/scratchpad/fail-' + passed + '-' + failed + '.png' }); } catch (_) {} }
+    if (process.env.E2E_DEBUG && global.__page) { console.log('    (détail) ' + e.message.split('\n').slice(0, 4).join(' | ')); try { await global.__page.screenshot({ path: require('path').join(SHOTS || os.tmpdir(), 'fail-') + passed + '-' + failed + '.png' }); } catch (_) {} }
     if (global.__page) { try { await global.__page.reload(); } catch (_) { /* rien */ } }
   }
 }
@@ -24,6 +25,7 @@ async function step(name, fn) {
     const ctx = await chromium.launchPersistentContext(dir, { viewport, locale: 'fr-FR', timezoneId: 'Europe/Paris', acceptDownloads: true });
     const page = ctx.pages()[0] || await ctx.newPage();
     global.__page = page;
+    if (process.env.E2E_ONLY) page.setDefaultTimeout(5000);
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(URL);
     await page.waitForTimeout(400);
@@ -432,7 +434,7 @@ async function step(name, fn) {
     assert.ok(ok, 'session dans l’agenda du conjoint et tâche d’achat créée');
   });
 
-  await step('cuisine : recette, menu (sans onglet courses) ; finances : budget familial', async () => {
+  await step('cuisine : recette, menu (sans onglet courses) ; finances : liens Google Sheets seulement', async () => {
     await page.goto(URL + '#/cuisine?onglet=recettes');
     await page.locator('[data-action="recipe-new"]').click();
     await page.fill('#recipe-form [name=name]', 'Crêpes test');
@@ -449,9 +451,59 @@ async function step(name, fn) {
     await page.locator('.k-slot.is-set', { hasText: 'Crêpes test' }).waitFor();
     assert.strictEqual(await page.locator('.space-tabs a, .seg', { hasText: 'Courses' }).count(), 0, 'plus d’onglet Courses');
     await page.goto(URL + '#/finances');
-    await page.fill('[data-k="available"]', '1 240,50'); await page.press('[data-k="available"]', 'Tab');
-    await page.waitForFunction(() => QG.store.state.finance.family.available === 1240.5 && !!QG.store.state.finance.family.updatedAt);
-    await page.locator('.fin-upd', { hasText: 'mis à jour le' }).waitFor();
+    assert.strictEqual(await page.locator('.fin-tile, .fin-bill-add, [data-action="new-task"].tq-go').count(), 0, 'plus de budget à remplir');
+    await page.locator('[data-action="sheet-link"][data-k="sheetUrlPro"]').click();
+    await page.fill('#sheet-form [name=url]', 'https://docs.google.com/spreadsheets/d/exemple');
+    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await page.locator('.fin-link a[href="https://docs.google.com/spreadsheets/d/exemple"]').waitFor();
+    await page.locator('.fin-pro').waitFor();
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'finances.png') });
+  });
+
+  await step('nos envies : ajouter, glisser d’une liste à l’autre, cadenas, placer dans l’agenda et modifier le titre', async () => {
+    await page.goto(URL + '#/objectifs?vue=envies');
+    await page.getByRole('heading', { name: 'Nos envies' }).waitFor();
+    assert.strictEqual(await page.locator('.wish-budget').count(), 0);
+    const add = async (k, t) => { await page.fill(`.wish-add[data-cat="${k}"] input`, t); await page.press(`.wish-add[data-cat="${k}"] input`, 'Enter'); await page.locator(`[data-list="${k}"] li`, { hasText: t }).waitFor(); };
+    await add('livres', 'Roman A'); await add('livres', 'Roman B'); await add('cadeaux', 'Écharpe');
+    const names = (k) => page.locator(`[data-list="${k}"] .wish-t span`).allTextContents();
+    const drag = async (from, to, dy) => { await page.locator(from).scrollIntoViewIfNeeded(); const a = await page.locator(from).boundingBox(), b = await page.locator(to).boundingBox();
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(a.x + 20, a.y + 20, { steps: 3 }); await page.mouse.move(b.x + b.width / 2, b.y + b.height * dy, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(150); };
+    await drag('[data-list=livres] li:nth-child(2) .wish-grip', '[data-list=livres] li:nth-child(1)', 0.2);
+    assert.deepStrictEqual(await names('livres'), ['Roman B', 'Roman A']);
+    await page.locator('[data-list=livres] li:nth-child(2) .wish-grip').press('ArrowUp');
+    assert.deepStrictEqual(await names('livres'), ['Roman A', 'Roman B']);
+    await page.locator('[data-list=cadeaux]').scrollIntoViewIfNeeded();
+    await page.evaluate(() => { const x = QG.store.state.wishes.items.find((i) => i.text === 'Écharpe'); document.querySelector(`[data-action=wish-edit][data-id="${x.id}"]`).click(); });
+    await page.selectOption('.modal [name=cat]', 'restos'); await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByRole('dialog').getByText('toute la famille la verra').waitFor();
+    await page.getByRole('dialog').getByRole('button', { name: 'Laisser en privé' }).click();
+    assert.ok(await page.evaluate(() => QG.store.state.wishes.items.some((i) => i.text === 'Écharpe') && !JSON.stringify(QG.store.state.famWishes).includes('Écharpe')));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'envies.png'), fullPage: true });
+    await page.locator('[data-list=livres] li:nth-child(1) [data-action=wish-plan]').click();
+    assert.strictEqual(await page.inputValue('#wish-plan [name=title]'), 'Acheter : Roman A');
+    await page.fill('#wish-plan [name=title]', 'Acheter : Roman A en poche');
+    await page.getByRole('dialog').getByRole('button', { name: 'Mettre dans l’agenda' }).click();
+    await page.locator('[data-list=livres] li:nth-child(1) .wish-cal.is-on').waitFor();
+    await page.goto(URL + '#/aujourdhui');
+    await page.locator('.pl-day.is-today', { hasText: 'Acheter : Roman A en poche' }).waitFor();
+    await page.locator('.wish-tray summary').click();
+    await page.locator('.wish-tray [data-action=wish-tray][data-k=livres]').click();
+    await page.setViewportSize({ width: 1366, height: 1700 });   // la réserve et le jour visibles ensemble
+    await page.locator('.wish-tray').evaluate((e) => e.scrollIntoView({ block: 'start', behavior: 'instant' })); await page.waitForTimeout(150);
+    const from = await page.locator('.wish-chip', { hasText: 'Roman B' }).boundingBox(), day = await page.locator('.pl-day.is-today').boundingBox();
+    await page.mouse.move(from.x + 20, from.y + 15); await page.mouse.down(); await page.mouse.move(from.x + 40, from.y + 40, { steps: 4 }); await page.mouse.move(day.x + day.width / 2, day.y + 60, { steps: 6 }); await page.mouse.up();
+    await page.locator('.pl-day.is-today', { hasText: 'Acheter : Roman B' }).waitFor();
+    if (SHOTS) await page.locator('.hc-book').screenshot({ path: path.join(SHOTS, 'agenda-envies.png') });
+    await page.setViewportSize({ width: 1366, height: 900 });
+    assert.ok(await page.evaluate(() => QG.store.state.famWishes.items.find((i) => i.text === 'Roman A').done === false));
+  });
+
+  await step('chantiers absents des objectifs ; leurs étapes et achats absents du ménage', async () => {
+    await page.goto(URL + '#/objectifs'); await page.locator('.page-head, h1').first().waitFor();
+    assert.strictEqual(await page.locator('.project-card', { hasText: 'Repeindre le couloir' }).count(), 0);
+    await page.goto(URL + '#/maison?onglet=menage'); await page.locator('.routines-card').waitFor();
+    assert.strictEqual(await page.locator('.tcards', { hasText: /Poncer|Acheter pour les travaux/ }).count(), 0);
   });
 
   await step('thème sombre lisible puis retour au clair', async () => {

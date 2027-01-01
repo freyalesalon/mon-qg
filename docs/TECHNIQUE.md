@@ -135,3 +135,13 @@ Les tests e2e et smoke nécessitent Playwright (`npm i playwright`, plus un Chro
 - `QG.quickBubbles(preset)` : options de saisie rapide en bulles, partagées par « Mes tâches » et le bouton +.
 - Couche CSS « v2.4 » en fin de `style.css` : cartes, titres de section, onglets, boutons. Elle surcharge les anciennes règles sans les supprimer.
 - `QG.recur.eventsOn` ajoute les rendez-vous du flux (`id: 'salon:<uid>'`, `salon: true`, lecture seule) pour la personne principale. Les blocages et les rendez-vous sur plusieurs jours sont affichés « toute la journée ». Les actions `event-edit` et `event-done` ouvrent une fiche en lecture seule pour ces identifiants.
+
+## v3.22 — Nos envies, finances privées, personnes en double
+
+- `js/wishes-data.js` (`QG.wishes`, logique pure) et `js/views/wishes.js`. `state.famWishes = { items, cats, gone }` : listes communes (espace famille). `state.wishes = { items, cats, order }` : listes privées et ordre d'affichage (espace personnel). `D.migrate` range les anciennes envies du bon côté ; les listes créées avant la v3.22 restent privées.
+- Synchro : `famWishes` est fusionné envie par envie (`MERGED`, `at` le plus récent gagne, `gone` = suppressions). Les autres parties gardent la règle « dernière version ».
+- Envie → agenda : tâche avec `wishId`. Domaine `famille` pour une liste commune, `perso` pour une liste privée. Cocher la tâche ne coche pas l'envie.
+- `finance` et `settings.horse` ne sont plus partagés (`RETIRED`) : copie privée enregistrée chez la personne `moi`, puis fiche retirée de l'espace commun ; effacés des appareils des autres membres. `js/sheet-feed.js` supprimé.
+- `S.fixPeople` : une fiche par personne, données rattachées (`S.remapIds`). Un envoi d'une ancienne version qui rajoute des doublons est nettoyé sans être renvoyé.
+- Chantiers : `S.goals()` les exclut des objectifs, `S.isWorksTask()` exclut leurs étapes et achats du ménage. Un objectif du domaine Maison créé depuis Objectifs reste un objectif (`chantier: null`).
+- `index.html` : les fichiers portent `?v=3.22`. Changer ce numéro à chaque publication, pour que le navigateur ne mélange pas deux versions.

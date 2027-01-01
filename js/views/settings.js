@@ -2,7 +2,7 @@
 (function (QG) {
   'use strict';
   const U = QG.U, ui = QG.ui, S = QG.store;
-  QG.VERSION = '3.21 (espace famille partagé)';
+  QG.VERSION = '3.22 (nos envies, finances privées)';
 
   const section = (id, title, icon, content, intro = '') => `
     <section class="card settings-card" id="${id}">
@@ -67,6 +67,7 @@
 
       const people = `
         <div class="form-grid">${set.people.map((pp) => ui.field(pp.id === 'moi' ? 'Personne principale' : pp.kid ? 'Enfant' : 'Conjoint', `<input type="text" value="${U.esc(pp.name)}" data-change="set-person-name" data-id="${pp.id}">`)).join('')}</div>
+        ${set.people.filter((pp) => !S.MAIN_PEOPLE.includes(pp.id)).map((pp) => `<div class="btn-row person-extra"><span>« ${U.esc(pp.name)} » est en trop ? Rattacher ses tâches à</span>${ui.select('to', set.people.filter((x) => S.MAIN_PEOPLE.includes(x.id) && !!x.kid === !!pp.kid).map((x) => ({ value: x.id, label: x.name })), '')}<button type="button" class="btn btn-soft btn-sm" data-action="person-merge" data-id="${U.esc(pp.id)}">Retirer la fiche</button></div>`).join('')}
         <p class="hint-box">${ui.icon('lock')}<span>Le sélecteur « Je suis » change seulement l’affichage. Dans cette version locale, <strong>il ne protège rien</strong> : toute personne qui utilise ce navigateur voit tout. Les vrais comptes séparés, avec des droits contrôlés par un serveur, sont prévus en phase 4.</span></p>`;
 
       const domains = `
@@ -193,8 +194,8 @@
       let famSec = '';
       if (Y && Y.available() && ys.user) {
         if (!Y.inFoyer()) famSec = `
-          <p>Partage avec ta famille la maison et les travaux, la famille, la cuisine (recettes, menus, courses), le budget familial et l’agenda familial. Une tâche ou un rendez-vous qui concerne une autre personne que toi est aussi partagé.</p>
-          <p class="hint-box">${ui.icon('lock')}<span><strong>Restent privés, même pour la famille :</strong> Freya (salon, formation, réseaux, encaissements), bien-être (poids, cycle, humeurs), objectifs perso, envies, vision board et notes du planner. Le serveur refuse l’accès à ton espace personnel à tout autre compte.</span></p>
+          <p>Partage avec ta famille la maison et les travaux, la famille, la cuisine (recettes, menus, courses), les listes d’envies communes et l’agenda familial. Une tâche ou un rendez-vous qui concerne une autre personne que toi est aussi partagé.</p>
+          <p class="hint-box">${ui.icon('lock')}<span><strong>Restent privés, même pour la famille :</strong> Freya (salon, formation, réseaux, encaissements), finances, bien-être (poids, cycle, humeurs), objectifs perso, listes d’envies à cadenas, vision board et notes du planner. Le serveur refuse l’accès à ton espace personnel à tout autre compte.</span></p>
           <div class="btn-row"><button type="button" class="btn btn-primary" data-action="fam-create">${ui.icon('plus')}Créer l’espace famille</button></div>
           <details class="fam-join"><summary>On m’a invité·e : rejoindre un espace famille</summary>
             <p class="field-hint">Tu repars d’un Mon QG vide avec l’espace commun (une copie de sécurité de cet appareil est faite avant).</p>
@@ -213,7 +214,7 @@
             <label class="field"><span class="field-label">C’est</span><select name="role">${opts}</select></label>
             <div class="btn-row span-2"><button type="submit" class="btn btn-primary">Inviter</button></div></form>
             <p class="field-hint">Ensuite, sur son téléphone : ouvrir Mon QG › Réglages › Mes appareils › son e-mail, un mot de passe, le code <strong>${U.esc(Y.code())}</strong> › « Créer mon compte ». Il faut les deux : le code seul ne suffit pas.</p>` : '<p class="muted small">Tous les adultes sont dans l’espace. La vue des enfants viendra plus tard.</p>') : ''}
-          <p class="field-hint">Partagé : maison, famille, cuisine, budget familial, agenda familial et tout ce qui concerne une autre personne que toi. Privé : Freya, bien-être, objectifs perso, envies, vision, notes.</p>`;
+          <p class="field-hint">Partagé : maison, famille, cuisine, nos envies, agenda familial et tout ce qui concerne une autre personne que toi. Privé : Freya, finances, bien-être, objectifs perso, listes d’envies à cadenas, vision, notes.</p>`;
         }
       }
       return `
@@ -283,6 +284,7 @@
   const saved = () => { S.commit({ silent: true }); ui.toast('Enregistré', 'success'); };
   QG.actions['set-theme'] = (el) => { S.state.settings.theme = el.value; S.commit(); };
   QG.actions['set-motion'] = (el) => { S.state.settings.motion = el.value; S.commit(); };
+  QG.actions['person-merge'] = (el) => { const to = el.closest('.person-extra').querySelector('[name=to]').value; if (S.mergePerson(el.dataset.id, to)) ui.toast('Fiche retirée, tâches et rendez-vous rattachés', 'success'); };
   QG.actions['set-person-name'] = (el) => { const v = el.value.trim(); if (!v) return; S.person(el.dataset.id).name = v; S.commit(); };
   QG.actions['set-domain-name'] = (el) => { const v = el.value.trim(); if (!v) return; S.domain(el.dataset.id).name = v; saved(); };
   QG.actions['set-domain-pro'] = (el) => { S.domain(el.dataset.id).pro = el.checked; saved(); };

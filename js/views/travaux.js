@@ -193,7 +193,7 @@
     const exists = S.state.tasks.some((t) => t.status !== 'terminee' && t.title === title);
     if (exists) { ui.toast('Cette tâche d’achat existe déjà.'); return; }
     const buyDay = U.addDays(d, -2) < U.today() ? U.today() : U.addDays(d, -2);
-    S.addTask({ title, domainId: 'maison', ownerId: (W.conf(S.state).who || ['conjoint'])[0], plannedDate: buyDay, dueDate: U.addDays(d, -1) < U.today() ? U.today() : U.addDays(d, -1), size: 'moyenne',
+    S.addTask({ title, works: true, domainId: 'maison', ownerId: (W.conf(S.state).who || ['conjoint'])[0], plannedDate: buyDay, dueDate: U.addDays(d, -1) < U.today() ? U.today() : U.addDays(d, -1), size: 'moyenne',
       description: items.map(({ p, m }) => `• ${m.name}${m.qty && +m.qty !== 1 ? ' × ' + m.qty : ''}${m.price ? ' (' + U.fmtEuro(W.matTotal(m)) + ')' : ''} — ${p.name}`).join('\n') });
     ui.toast(`Tâche d’achat créée pour ${U.relDay(buyDay).toLowerCase()}`, 'success');
   };

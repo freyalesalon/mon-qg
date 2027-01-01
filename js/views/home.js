@@ -86,7 +86,7 @@
     return `<nav class="stories" aria-label="Mes espaces">${SPACES.map((sp) => {
       let pct = 0, badge = 0;
       if (sp.projects) {
-        const ps = st.projects.filter((p) => p.status === 'actif');
+        const ps = S.goals(st).filter((p) => p.status === 'actif');
         pct = ps.length ? Math.round(ps.reduce((n, p) => n + S.projectProgress(p), 0) / ps.length) : 0;
       } else {
         const mine = st.tasks.filter((t) => t.domainId === sp.domain && (S.isFor(t, who) || !t.ownerId));

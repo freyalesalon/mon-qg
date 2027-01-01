@@ -114,6 +114,7 @@
         c.addEventListener('dragleave', () => c.classList.remove('is-over'));
         c.addEventListener('drop', (e) => { e.preventDefault(); c.classList.remove('is-over'); if (!drag) return;
           const [k, id] = drag.split(':'); const d = c.dataset.day; drag = null;
+          if (k === 'w') { QG.wishDrop(id, d); return; }
           if (k === 't') { const t = S.state.tasks.find((x) => x.id === id); if (t && t.plannedDate !== d) { t.plannedDate = d; if (t.dueDate && t.dueDate < d) t.dueDate = d; t.updatedAt = new Date().toISOString(); S.commit(); ui.toast(`Déplacée : ${U.relDay(d).toLowerCase()}`); } }
           else { const ev = S.state.events.find((x) => x.id === id); if (ev && ev.date !== d) { ev.date = d; S.commit(); ui.toast(`Rendez-vous déplacé : ${U.relDay(d).toLowerCase()}`); } }
         });

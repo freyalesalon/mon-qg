@@ -105,7 +105,8 @@
     kitchen: S.emptyKitchen(),
     finance: S.emptyFinance(),
     vision: S.emptyVision(),
-    wishes: { items: [], budget: '' },   // Mes envies (listes de choses à vivre), données réelles uniquement
+    wishes: { items: [], cats: [], budget: '' },       // envies : mes listes privées (cadenas)
+    famWishes: { items: [], cats: [], gone: {} },      // envies : listes communes à toute la famille
     weekNotes: {}          // { lundi: { priorities: [{ id, text, done }], note } } (planner)
   });
   // Cuisine : recettes, menus { 'AAAA-MM-JJ': { dejeuner, diner } }, courses par semaine { lundi: { removed, checked, extra } }.
@@ -115,8 +116,8 @@
   // Vision : phrases du jour (les tiennes + celles fournies, masquables) et vision board (images dans IndexedDB).
   S.emptyVision = () => ({ enabled: true, themes: ['argent', 'bonheur', 'serenite', 'reussite'], custom: [], hidden: [], favorites: [], board: [] });
   S.emptyKitchen = () => ({ recipes: [], menus: {}, shopping: {}, prefs: { exclusions: [], defaultServings: 4, notes: '', cook: 'moi', cookTasks: true } });
-  // Finances : synthèse du budget familial (saisie manuelle de secours, le détail reste dans le Google Sheets).
-  S.emptyFinance = () => ({ sheetUrl: '', family: { available: null, savings: null, groceriesBudget: null, groceriesSpent: null, bills: [], updatedAt: null } });
+  // Finances (privé) : liens vers les deux Google Sheets. « family » = anciens montants saisis, plus affichés mais conservés.
+  S.emptyFinance = () => ({ sheetUrl: '', sheetUrlPro: '', family: { available: null, savings: null, groceriesBudget: null, groceriesSpent: null, bills: [], updatedAt: null } });
 
   // Bien-être : humeur du jour (1 à 5) et cycle menstruel, rangés par personne.
   S.emptyWellbeing = () => ({
@@ -220,9 +221,72 @@
     out.settings.idMap = idMap; S.remapped = true;
     return out;
   };
-  S.applyIdMap = (json, idMap) => { if (!idMap) return json; Object.keys(idMap).forEach((o) => { json = json.split(JSON.stringify(o)).join(JSON.stringify(idMap[o])); }); return json; };
+  // La table de correspondance elle-même (settings.idMap) est laissée intacte : la convertir la rendrait inutilisable.
+  S.applyIdMap = (json, idMap) => {
+    if (!idMap) return json;
+    const keep = []; json = json.replace(/"idMap":\{[^}]*\}/g, (m) => { keep.push(m); return `"idMap":{"#":${keep.length - 1}}`; });
+    Object.keys(idMap).forEach((o) => { if (o !== idMap[o]) json = json.split(JSON.stringify(o)).join(JSON.stringify(idMap[o])); });
+    return json.replace(/"idMap":\{"#":(\d+)\}/g, (m, n) => keep[+n]);
+  };
+  // Remplace des identifiants de personnes partout (valeurs, clés, clés composées « personne:… » et « …|personne »).
+  // Si les deux identifiants ont des données, elles sont réunies ; en cas de conflit, celles du bon identifiant restent.
+  S.remapIds = (v, map) => {
+    const id = (x) => (Object.prototype.hasOwnProperty.call(map, x) ? map[x] : x);
+    const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+    const join = (a, b) => { Object.keys(b).forEach((k) => { if (!(k in a)) a[k] = b[k]; else if (isObj(a[k]) && isObj(b[k])) join(a[k], b[k]); }); return a; };
+    const walk = (x, key) => {
+      if (typeof x === 'string') return key === 'name' || key === 'title' || key === 'text' ? x : id(x);
+      if (Array.isArray(x)) { const out = x.map((y) => walk(y)); return x.some((y) => typeof y === 'string' && id(y) !== y) ? out.filter((y, i) => out.indexOf(y) === i) : out; }
+      if (!isObj(x)) return x;
+      const out = {}; const late = [];
+      Object.keys(x).forEach((k) => {
+        if (k === 'idMap') { out[k] = x[k]; return; }
+        const nk = id(k) !== k ? id(k) : k.includes(':') ? k.split(':').map((p, i) => (i ? p : id(p))).join(':') : k.includes('|') ? k.split('|').map((p, i) => (i ? id(p) : p)).join('|') : k;
+        if (nk === k) out[k] = walk(x[k], k); else late.push([nk, walk(x[k], k)]);
+      });
+      late.forEach(([k, val]) => { if (!(k in out)) out[k] = val; else if (isObj(out[k]) && isObj(val)) join(out[k], val); });
+      return out;
+    };
+    return walk(v);
+  };
+  // Personnes en double : une ancienne version de l'appli, restée ouverte sur un appareil, rajoutait les enfants sous leurs
+  // anciens identifiants. On garde une seule fiche par personne et on lui rattache tout ce qui pointait vers ses doublons.
+  const PLACEHOLDER = { moi: 'Moi', conjoint: 'Conjoint', enfant1: 'Enfant 1', enfant2: 'Enfant 2' };
+  S.MAIN_PEOPLE = Object.keys(PLACEHOLDER);
+  S.fixPeople = (st) => {
+    const people = (st && st.settings && st.settings.people) || [];
+    if (!people.some((p) => S.MAIN_PEOPLE.includes(p.id))) return st;
+    const main = new Map(), extra = [];
+    people.forEach((p) => {
+      if (!S.MAIN_PEOPLE.includes(p.id)) { extra.push(p); return; }
+      const m = main.get(p.id);
+      if (!m) main.set(p.id, Object.assign({}, p)); else if (m.name === PLACEHOLDER[p.id] && p.name !== m.name) m.name = p.name;
+    });
+    if (extra.length) S.MAIN_PEOPLE.forEach((k) => { if (!main.has(k) && extra.some((p) => !!p.kid === /^enfant/.test(k))) main.set(k, Object.assign({ id: k, name: PLACEHOLDER[k] }, /^enfant/.test(k) ? { kid: true } : {})); });
+    const known = st.settings.idMap || {}; const map = {}; const claimed = new Set();
+    const attach = (p, t) => { map[p.id] = t.id; claimed.add(t.id); if (t.name === PLACEHOLDER[t.id]) t.name = p.name; };
+    let left = extra.filter((p) => { const t = main.get(known[p.id]); if (t) attach(p, t); return !t; });
+    left = left.filter((p) => { const t = Array.from(main.values()).find((m) => !!m.kid === !!p.kid && U.norm(m.name) === U.norm(p.name)); if (t) attach(p, t); return !t; });
+    left = left.filter((p) => { const t = Array.from(main.values()).find((m) => !!m.kid === !!p.kid && m.name === PLACEHOLDER[m.id] && !claimed.has(m.id)); if (t) attach(p, t); return !t; });
+    if (!Object.keys(map).length && left.length + people.filter((p) => S.MAIN_PEOPLE.includes(p.id)).length - main.size === left.length) return st;   // aucun doublon
+    const keep = Array.from(main.values()).concat(left);
+    let out = Object.assign({}, st, { settings: Object.assign({}, st.settings, { people: [] }) });
+    if (Object.keys(map).length) { out = S.remapIds(out, map); out.settings.idMap = Object.assign({}, known, map); }
+    out.settings.people = keep; S.peopleFixed = true;
+    return out;
+  };
+  // Retire à la main une fiche en trop, en rattachant ses tâches et rendez-vous à la bonne personne.
+  S.mergePerson = (fromId, toId) => {
+    if (S.MAIN_PEOPLE.includes(fromId) || !S.person(toId) || fromId === toId) return false;
+    S.pushSnapshot('Avant de retirer une personne en double');
+    const people = S.state.settings.people.filter((p) => p.id !== fromId); const idMap = Object.assign({}, S.state.settings.idMap, { [fromId]: toId });
+    S.state.settings.people = [];
+    S.state = S.remapIds(S.state, { [fromId]: toId });
+    S.state.settings.people = people; S.state.settings.idMap = idMap;
+    S.commit(); return true;
+  };
   S.migrate = (st) => {
-    st = S.remapPeopleIds(st);
+    st = S.fixPeople(S.remapPeopleIds(st));
     const base = S.emptyState();
     const out = Object.assign({}, base, st);
     out.meta = Object.assign({}, base.meta, st.meta || {});
@@ -257,7 +321,7 @@
     // v3 : les étapes d'un objectif deviennent de vraies tâches liées à l'objectif (une seule notion au lieu de trois).
     out.projects = (st.projects || []).map(S.normProject);
     // Phase 2c : les objectifs du domaine Maison deviennent des chantiers (pièce, budget et matériel vides au départ).
-    out.projects.forEach((p) => { if (p.domainId === 'maison' && !p.chantier) p.chantier = { room: '', budgetEst: null, otherSpent: 0, materials: [], notes: '' }; });
+    out.projects.forEach((p) => { if (p.domainId === 'maison' && p.chantier === undefined) p.chantier = { room: '', budgetEst: null, otherSpent: 0, materials: [], notes: '' }; });
     S.stepsToTasks(out);
     out.events = (st.events || []).map(S.normEvent);
     out.plans = st.plans || {};
@@ -283,6 +347,7 @@
     // Enfants (pour les routines et les tâches) : ajoutés s'ils manquent, sans toucher aux personnes existantes.
     out.settings.people = (out.settings.people || []).slice();
     ds.people.filter((p) => p.kid).forEach((k) => { if (!out.settings.people.some((p) => p.id === k.id)) out.settings.people.push(Object.assign({}, k)); });
+    if (QG.wishes) QG.wishes.migrate(out);
     out.schemaVersion = SCHEMA;
     return out;
   };
@@ -314,6 +379,7 @@
     }
     S.state = S.migrate(parsed);
     if (S.remapped) { S.pushSnapshot('Avant conversion des identifiants de personnes', raw); S.save(); }
+    else if (S.peopleFixed) { S.pushSnapshot('Avant suppression des personnes en double', raw); S.save(); }
     if (QG.kitchen && QG.kitchen.syncTasks(S.state)) S.save();   // repas du menu → tâches de cuisine à jour dès l'ouverture
     return S.state;
   };
@@ -475,6 +541,9 @@
   // Étapes d'un objectif = ses tâches. Ordre : d'abord celles qui ont une date, puis dans l'ordre de création.
   S.projectSteps = (p, state) => (state || S.state).tasks.filter((t) => t.projectId === p.id)
     .sort((a, b) => ([a.plannedDate, a.dueDate].filter(Boolean).sort()[0] || '9999').localeCompare([b.plannedDate, b.dueDate].filter(Boolean).sort()[0] || '9999') || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  // Un chantier (Maison › Chantiers) est rangé avec les objectifs dans les données, mais ne s'affiche pas avec eux.
+  S.goals = (state) => (state || S.state).projects.filter((p) => !p.chantier);
+  S.isWorksTask = (t, state) => !!t.works || /^Acheter pour les travaux/.test(t.title || '') || (!!t.projectId && (state || S.state).projects.some((p) => p.id === t.projectId && p.chantier));
   S.nextStep = (p) => S.projectSteps(p).find((t) => t.status !== 'terminee' && !S.isBlocked(t)) || S.projectSteps(p).find((t) => t.status !== 'terminee') || null;
   S.projectProgress = (p) => {
     const tasks = S.projectSteps(p);
